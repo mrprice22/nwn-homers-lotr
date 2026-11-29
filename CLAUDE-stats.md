@@ -12,17 +12,25 @@ so it must be on dev before the season is promoted.
   `database/` dir. It is never symlinked into `~/.local/share/nwn-shared/` —
   `bin/season-shared-dbs.sh` moves `meritdb` + `admindb` only, and must keep it that way.
   A new season starts with an empty one.
-- **DDL in `Stats_InitDb()`** (`unpacked/stats_db.nss`), called once from
-  `onmoduleload.nss`. Never from `mod_cliententer` (synchronous DDL on the login frame
-  is felt as server lag). Add a collector's `CREATE TABLE IF NOT EXISTS` there; a new
-  column on an existing table needs a `PRAGMA table_info`-guarded `ALTER TABLE`
-  (see `admin_db.nss`).
-- **`stats_db.nss` holds DDL and the DB name only.** Keep each collector's writer in its
-  own event script or include, so `stats_db` is included by `onmoduleload` and little
-  else.
-- **It is an include: editing it needs `repack-homers-lotr-clean`**, then
-  `strings onmoduleload.ncs | grep <new table>` on the built module (CLAUDE.md, "Editing
-  a `.nss` include"). A stale `onmoduleload.ncs` means the table never exists.
+- **Each collector gets its own include; `stats_db.nss` stays untouched.** A new
+  collector adds `stats_<name>_inc.nss` holding its `<Name>_InitDb()` (the
+  `CREATE TABLE IF NOT EXISTS`) and its writer, `#include "stats_db"` for the
+  `STATS_DB` name only. Call the InitDb from `onmoduleload.nss` (an event script) and
+  the writer from the event script that owns the moment. Never from `mod_cliententer`
+  (synchronous DDL on the login frame is felt as server lag). A new column on an
+  existing table needs a `PRAGMA table_info`-guarded `ALTER TABLE` (see `admin_db.nss`).
+- **Why: the include trap.** `stats_db.nss` is an include, so changing it changes
+  what `onmoduleload.ncs` must contain, and nasher does not reliably recompile a script
+  whose include changed (CLAUDE.md, "Editing a `.nss` include") — a stale
+  `onmoduleload.ncs` means the table never exists, silently. A brand-new include is
+  safe: every consumer has to gain an `#include` line, so its own source changes and
+  nasher rebuilds it. That keeps a new collector on the plain gated repack +
+  `bin/rebuild-and-arm`. `chest_events` predates the rule and still lives in
+  `Stats_InitDb()` — leave it there (moving it is itself an include edit), and treat
+  `stats_db.nss`'s header comment ("each collector adds its tables to
+  `Stats_InitDb()`") as superseded by this file. Editing an *existing* collector
+  include is the same trap: publish with `bin/publish-and-arm --clean --no-hak` and
+  `strings` the consumers' `.ncs` in the installed module.
 - **No reserved table names** — `meta`, `db`, `migrations` are the engine's in every
   campaign DB and refuse script statements (SQLITE_AUTH 23, silently per statement).
 - **No per-hit writes.** One row per deliberate player action or per event that
@@ -42,6 +50,7 @@ so it must be on dev before the season is promoted.
 | table | writer | reader | roadmap |
 |---|---|---|---|
 | `chest_events` | `don_chest_dist.nss` (Donations Chest `OnInvDisturbed`) | `nwn_wiki/players/chest.py` → Benefactor / Most Generous, "Chest given / taken" | `wiki-chest-stats` |
+| `levelups` | `mod_level.nss` (module `OnPlayerLevelUp`) via `stats_lvl_inc.nss` | `nwn_wiki/players/levels.py` → First to 40 / First to 60 | `stat-levelup-log` |
 
 ### Donations Chest (`chest_events`)
 
@@ -66,3 +75,25 @@ Known limits, all of which under-credit (the safe direction): an item that merge
 an existing stack on the way in or out has no UUID left to match; the chest empties at
 every reboot, so a donation nobody took before then never pays; a UUID collision at
 load (the engine's rule) gives the item a fresh UUID.
+
+### Level-ups (`levelups`)
+
+One row per completed level-up: account, player name, character UUID + name, `is_dm`,
+the new total `level` (`GetHitDice`), the `class` taken at that level
+(`NWNX_Creature_GetClassByLevel`, informational), `xp` at that moment, unix `at`.
+DDL `StatsLvl_InitDb()` and writer `StatsLvl_Record()` live in `stats_lvl_inc.nss`;
+`onmoduleload.nss` calls the first, `mod_level.nss` (`Mod_OnPlrLvlUp`) the second.
+
+**One writer, so no double logging.** The HGLL legendary leveler (and its
+`HGLL_CommitLevelUp`) is gone — levels 41–60 are ordinary engine levels driven by
+`hak_2da/exptable.2da`, so `OnPlayerLevelUp` sees every level 2–60 exactly once. Nothing
+in the module levels a PC by script (`NWNX_Creature_LevelUp` has no caller). If a
+scripted level-up path is ever added, it must call `StatsLvl_Record()` itself — and must
+not also be followed by the engine event, or that level logs twice.
+
+**Delevel / relevel is raw on purpose.** Death XP loss can take a level away (no row:
+level-downs are not logged); levelling back up logs that level again. The reader takes
+the **first** row per character at or above a level, so a relevel never moves a date and
+a level whose own row is missing still counts. Admins and DM rows are dropped at read
+time, like every collector; a frozen Hall of Fame counts only level-ups before its
+freeze date.

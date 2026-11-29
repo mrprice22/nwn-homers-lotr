@@ -40,6 +40,7 @@
 #include "jb_db"
 #include "loot_db"
 #include "stats_db"
+#include "stats_lvl_inc"
 
 
 void main()
@@ -374,5 +375,8 @@ Loot_InitDb();
 // and withdrawals first - roadmap: wiki-chest-stats). Every collector's DDL
 // lives in Stats_InitDb(); see stats_db.nss and CLAUDE-stats.md.
 Stats_InitDb();
+// Level-up log (roadmap: stat-levelup-log; writer mod_level). Each collector
+// keeps its own DDL in its own include, so stats_db.nss stays untouched.
+StatsLvl_InitDb();
 
 }   //end of main
