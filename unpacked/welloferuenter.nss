@@ -8,6 +8,7 @@
 #include "don_cheat_inc"
 #include "forge_inc"
 #include "sp_testkit_inc"
+#include "stats_chest_inc"
 
 // Creates an item and immediately identifies it.
 object CreateIDItem(string sResRef, object oTarget, int nStackSize = 1)
@@ -214,6 +215,11 @@ void StockDonationsChest()
     object oChest = GetObjectByTag("x2_easy_Chest2ff");
     if (!GetIsObjectValid(oChest)) return;
 
+    // Everything created between StockBegin and StockEnd is stamped as the
+    // chest's own stock, so the Donations Chest log (don_chest_dist, roadmap:
+    // wiki-chest-stats) never mistakes it for a player's donation.
+    StatsChest_StockBegin(oChest);
+
     // Random good-side city: 0=Gondor 1=Helms Deep 2=Rivendell 3=Lothlorien 4=Edoras
     SpawnGoodCityLoot(oChest, Random(5));
     // Random evil-side city: 0=Black Gate 1=Isengard 2=Cirith Ungol 3=Carn Dum
@@ -229,10 +235,16 @@ void StockDonationsChest()
     string sItem2 = GetBonusItemResref(nPick2);
     if (sItem1 != "") CreateIDItem(sItem1, oChest, GetBonusItemStackSize(nPick1));
     if (sItem2 != "") CreateIDItem(sItem2, oChest, GetBonusItemStackSize(nPick2));
+    StatsChest_StockEnd(oChest, STATS_STOCK_SEED);
 
     // Cheat stock: one copy of every best-in-slot item, topped back up on each
     // chest close (don_cheat_close). No-op unless DON_CHEAT_ENABLED is TRUE.
-    DonCheatRestock(oChest);
+    if (DON_CHEAT_ENABLED)
+    {
+        StatsChest_StockBegin(oChest);
+        DonCheatRestock(oChest);
+        StatsChest_StockEnd(oChest, STATS_STOCK_CHEAT);
+    }
 }
 
 void main()

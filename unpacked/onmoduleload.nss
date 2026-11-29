@@ -39,6 +39,7 @@
 #include "cp_inc"
 #include "jb_db"
 #include "loot_db"
+#include "stats_db"
 
 
 void main()
@@ -368,5 +369,10 @@ JB_InitDb();
 // Season 3 rolled loot: loot_roll_log (balance telemetry; Phases 6/7 add the
 // wishlist and Fate-token lockout tables). See loot_db.nss (roadmap: lo-loot-core).
 Loot_InitDb();
+
+// Season 3 wiki collectors: the per-season statsdb (Donations Chest deposits
+// and withdrawals first - roadmap: wiki-chest-stats). Every collector's DDL
+// lives in Stats_InitDb(); see stats_db.nss and CLAUDE-stats.md.
+Stats_InitDb();
 
 }   //end of main

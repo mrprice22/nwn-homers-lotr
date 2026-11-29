@@ -847,6 +847,7 @@ After editing Comments in the toolset, the change lands on the wiki at the next 
   encounter budgets, the boss rule, loot levels and elites all read it). nwn_manager's `bin/nwn-cr`
   reproduces the formula (86% within 10%) and resyncs; `bin/creature-cr-audit.py` lists the drift and
   what a resync would change; `bin/buff-named-elites.py` is the pattern for a genuine buff
+- [CLAUDE-stats.md](CLAUDE-stats.md) — Season 3 stat collectors: the shared per-season `statsdb` campaign DB (`stats_db.nss` `Stats_InitDb()`), the rules every collector follows (DDL at module load, raw facts with admins excluded at read time, no per-hit writes, include-trap rebuild), and the Donations Chest ledger behind the Benefactor / Most Generous awards
 - [CLAUDE-merit.md](CLAUDE-merit.md) — Merit award + redemption system: `meritdb` schema (earned vs escrowed `merit_spent`), the `merit_redeem.nss` catalogue, how to add/graduate a redemption option, custom-token ranges, and the Barliman NPC + DM EmoteWand flow
 
 ## Useful references
