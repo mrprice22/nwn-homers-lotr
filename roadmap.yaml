@@ -4933,11 +4933,52 @@ ideas:
     title: "Wiki stat: how many items each player has added vs. removed from the community chest"
     group: wiki-tools
     epic: season3-launch
-    status: confirmed
+    status: implemented
     type: Enhancement
     player: Tukwut
+    date: "2026-11-29"
+    commit: 20d4e659fcd
+    docs: none
     discord: {'thread_id': '1549087834432999448', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549087834432999448'}
-    impl_notes: "Rescoped 2026-11-29 into epic season3-launch (Season 3 collectors). The Donations Chest (thewelloferu placeable x2_easy_Chest2ff, OnClosed don_cheat_close) has NO OnDisturbed hook today, so nothing is logged. Build: OnDisturbed script logging to statsdb.chest_events(at, cdkey, uuid, action add|remove, item_uuid=GetObjectUUID, resref, stack, value) and chest_credit(donor_cdkey, item_uuid, value, taken_by_cdkey, at). ABUSE-RESISTANT metrics (admin requirement): a donor is credited only when a DIFFERENT account withdraws the item (stamp the donor cdkey + deposit time as local vars on the item at deposit; read them at withdrawal); withdrawing your own deposit cancels it with no credit either way; score is TRUE value (the forge's true-value pricing in forge_inc.nss, not GetGoldPieceValue of a cheap-base item), with a value floor and a per-item cap, never item count; each item UUID credits a donor at most once (re-depositing earns nothing); deposit-then-withdraw inside a short window (e.g. 10 min) is ignored; admins and dev/test cheat stock (don_cheat_inc) excluded. Wiki: Benefactor / Most Generous awards + a 'given vs taken' column on player pages. Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    notes: "<div>The Donations Chest in the Well of Eru now keeps a record of what each player gives and takes. The wiki's Hall of Fame gains two awards, <b>Benefactor</b> and <b>Most Generous</b>, and every player page shows a given / taken figure. Only donations that another player actually takes count, scored by the items' real value.</div>"
+    impl_notes: "Rescoped 2026-11-29 into epic season3-launch (Season 3 collectors). The Donations Chest (thewelloferu placeable x2_easy_Chest2ff, OnClosed don_cheat_close) has NO OnDisturbed hook today, so nothing is logged. Build: OnDisturbed script logging to statsdb.chest_events(at, cdkey, uuid, action add|remove, item_uuid=GetObjectUUID, resref, stack, value) and chest_credit(donor_cdkey, item_uuid, value, taken_by_cdkey, at). ABUSE-RESISTANT metrics (admin requirement): a donor is credited only when a DIFFERENT account withdraws the item (stamp the donor cdkey + deposit time as local vars on the item at deposit; read them at withdrawal); withdrawing your own deposit cancels it with no credit either way; score is TRUE value (the forge's true-value pricing in forge_inc.nss, not GetGoldPieceValue of a cheap-base item), with a value floor and a per-item cap, never item count; each item UUID credits a donor at most once (re-depositing earns nothing); deposit-then-withdraw inside a short window (e.g. 10 min) is ignored; admins and dev/test cheat stock (don_cheat_inc) excluded. Wiki: Benefactor / Most Generous awards + a 'given vs taken' column on player pages. Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><b>Shipped 2026-11-29</b> — dev <code>20d4e659fcd</code>, nwn_manager <code>dba9b7a</code> (pushed). Shared collector rules + this ledger: CLAUDE-stats.md.</div><ul><li><b>Schema:</b> statsdb.chest_events(id, at unix s, cdkey, player, uuid, pc, is_dm, action add|remove, item_uuid=GetObjectUUID, resref, tag, name, stack, unit_value = ForgeItemValue(oItem, TRUE) per unit or -1 (a bag = itself + contents, 32-bit clamped), stock cheat|seed|''), index on item_uuid. Files: stats_db.nss (DDL + DB name; Stats_InitDb() is the last call in onmoduleload.nss), don_chest_dist.nss (writer, one INSERT per player action, skips non-PCs), stats_chest_inc.nss (stock stamping).</li><li><b>Wiring:</b> the placed chest x2_easy_Chest2ff in thewelloferu.git.json now has OnInvDisturbed = don_chest_dist (OnClosed still don_cheat_close); its blueprint x2_easy_chest2 is stock, no .utp to sync. season-shared-dbs.sh only handles meritdb/admindb, so statsdb stays per-season.</li><li><b>Test stock:</b> script-created items never fire OnInvDisturbed. StatsChest_StockBegin/End stamps a lifelong STATS_STOCK local on everything a stocking script creates: cheat stock (1) in don_cheat_close and the welloferuenter first-entry restock, per-reset seed loot (2) in welloferuenter. don_cheat_close now returns early when DON_CHEAT_ENABLED is off (same behaviour as before).</li><li><b>Credit is read-time only</b> (nwn_manager bin/nwn_wiki/players/chest.py), no in-game chest_credit table, so every number retunes with a wiki rebuild. Rules: credited only when a different account (after ACCOUNT_MERGES) withdraws; self-withdrawal cancels; one payout per (donor, item UUID); a withdrawal inside the churn window is ignored for both; score = min(deposit, withdrawal value) x stack with floor and cap; admins and DM rows excluded (but still update the chest's contents); cheat rows dropped. Taken = every scoring withdrawal of something not your own deposit, including per-reset seed stock. Benefactor = most given; Most Generous = given minus taken; a HoF freeze counts only withdrawals before the freeze date. Wired through the existing --db-dir; silent no-op with no statsdb (S2).</li><li><b>UUID stability:</b> reliable (persists across saves and the vault; ammorep_db.nss already relies on it). Every caveat under-credits: a stack merged in or out leaves an empty item_uuid; a split or copy gets a new UUID; the chest empties at every reboot.</li><li>Verified: gated repack 42/42 smoke, 0 errored; strings on the built onmoduleload/don_chest_dist/don_cheat_close/welloferuenter .ncs show the new DDL, INSERT and STATS_STOCK (no existing include was edited, so no stale-build risk); rebuild-and-arm exit 0, reboot armed; 13-scenario synthetic statsdb test (scratch) asserts every abuse rule and the award winners.</li></ul>"
+    design_questions:
+      - question: "Donations Chest award scoring (read-time constants in nwn_manager nwn_wiki/players/chest.py; changing them needs only a wiki rebuild, no repack). Proposed: value floor 10,000 gp per item (whole stack), per-item cap 1,000,000 gp, churn window 10 minutes. Measured status quo (blueprint cost_gp from module-index/item_index.json, a stand-in for forge true value; no deposit data exists yet): the chest's per-reset bonus pool is 195 items, min 121k, median 200k, p90 429k, max 499k gp, so a 10k floor removes none and a 1M cap clips none; city loot is mostly potions at 40-1,320 gp (all zeroed by a 10k floor) plus a few gear pieces at 38k-299k; across all 2,900 obtainable items the median is 24k, p90 1.18M, max 20.8M, with 39% under 10k and 11% over 1M. Sub-questions: (a) should a 99-stack of ammo be capped as one item (current rule; Bolt of the Black Elf / Mordor Slayers stacks would hit the cap)? (b) should 'taken' count the chest's own per-reset stock (current rule), or only other players' donations? Approve 10k / 1M / 10 min with (a) yes and (b) yes, or set other values?"
+        status: open
+        answer: null
+    manual_steps:
+      - step: "UAT: deposit an item worth more than 10k gp into the Donations Chest in The Well of Eru (thewelloferu) and take one out. Dev database/statsdb.sqlite3 then has add and remove rows with your cdkey, item_uuid and unit_value > 0."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: account A deposits an item worth 10k gp or more; account B takes it more than 10 minutes later. After the next wiki build, A shows it as given and B as taken."
+        status: open
+        kind: uat
+        tester: "two accounts"
+      - step: "UAT: deposit an item and take it back yourself. Neither given nor taken changes."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: A deposits; B takes it within 10 minutes. Nothing is credited to either."
+        status: open
+        kind: uat
+        tester: "two accounts"
+      - step: "UAT: B re-deposits the item A was already credited for and A takes it; then A deposits it again and B takes it. B is credited once; A earns nothing more for that same item."
+        status: open
+        kind: uat
+        tester: "two accounts"
+      - step: "UAT: trade a stack of cheap potions (under 10k gp): it scores 0. Trade an item worth more than 1M gp: it scores exactly 1,000,000."
+        status: open
+        kind: uat
+        tester: "two accounts"
+      - step: "UAT: take a piece of the cheat stock, re-deposit it, and have another account take it. The rows show stock = cheat and nothing is credited."
+        status: open
+        kind: uat
+        tester: "dev realm, any"
+      - step: "UAT: an admin account withdraws a player's deposit. The player gets no credit."
+        status: open
+        kind: uat
+        tester: "admin + one player"
 
   # ---- Items & gear (queued / planned) -------------------------------------
   - id: item-rename
