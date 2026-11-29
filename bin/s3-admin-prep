@@ -88,7 +88,12 @@ warn() { printf '  %s!%s %s\n' "$c_y" "$c_0" "$*" >&2; }
 die()  { printf '\n%sERROR:%s %s\n' "$c_r" "$c_0" "$*" >&2; exit 1; }
 ask() {  # ask "question" -> 0 for yes
   ((YES)) && return 0
-  local a; read -r -p "  $1 [y/N] " a </dev/tty; [[ $a == [yY]* ]]
+  local a; read -r -p "  $1 [y/N] " a </dev/tty
+  # Terminals inject escape codes into the line -- focus in/out (ESC[I / ESC[O),
+  # arrow keys -- which once turned a typed "y" into "\e[Iy" and skipped a phase.
+  # Strip every CSI/SS3 sequence, then keep letters only.
+  a=$(printf '%s' "$a" | LC_ALL=C sed -E $'s/\x1b\\[[0-9;?]*[ -/]*[@-~]//g; s/\x1bO.//g; s/[^A-Za-z]//g')
+  [[ $a == [yY]* ]]
 }
 pause() { ((YES)) && return 0; read -r -p "  $1 -- press Enter when done " _ </dev/tty; }
 want() {  # want <phase>
