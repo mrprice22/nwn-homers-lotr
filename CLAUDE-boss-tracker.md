@@ -10,6 +10,7 @@ and who killed them. Player-facing docs: `docs.manual/Customizations.html#boss-r
 | Registry + all DB/board logic | `unpacked/brd_db.nss` (campaign DB `respawndb`: `boss_registry`, `boss_alias`, `boss_deaths`). The `BRD_SeedBoss`/`BRD_SeedAlias` block between the `// BEGIN/END GENERATED REGISTRY` markers is **machine-generated — do not hand-edit it** |
 | Registry generator | `bin/gen-boss-registry.py` (+ shared `bin/boss_index.py`) — scans `unpacked/`, applies the boss rule, rewrites the marked block in `brd_db.nss`. Run on demand; see "Refreshing the registry" below |
 | Death hook | one `BRD_RecordDeath()` call in `unpacked/bst_ondeath.nss` (rides the bestiary's runtime OnDeath wrapper — covers every boss with no per-blueprint edits) |
+| Kill log (Season 3 stats) | `statsdb.boss_kills`, one row per PC-credited registry-boss kill with party + fight length -- `stats_boss_inc.nss`, called from `bst_ondeath.nss` / `bst_ondamage.nss`; see [CLAUDE-stats.md](CLAUDE-stats.md) "Boss kills". Unlike `boss_deaths` it is never wiped |
 | Init / reset | `BRD_InitDb()` in `unpacked/onmoduleload.nss` — reseeds the registry from source and **wipes `boss_deaths`** (a restart revives every boss) |
 | Board | placeable tag `boss_respawn_board` in `thewelloferu.git.json` (`Conversation: brd_sign`, `OnUsed: brd_use`), dialog `brd_sign.dlg.json`, scripts `brd_use` / `brd_vis_0..8` / `brd_open_0..8` / `brd_page_n|p` / `brd_has_next|prev` / `brd_back` |
 | Custom tokens | **6300–6313 reserved** (6300-6308 rows, 6309 header, 6310-6313 detail) |

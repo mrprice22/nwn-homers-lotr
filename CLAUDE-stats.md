@@ -51,6 +51,7 @@ so it must be on dev before the season is promoted.
 |---|---|---|---|
 | `chest_events` | `don_chest_dist.nss` (Donations Chest `OnInvDisturbed`) | `nwn_wiki/players/chest.py` → Benefactor / Most Generous, "Chest given / taken" | `wiki-chest-stats` |
 | `levelups` | `mod_level.nss` (module `OnPlayerLevelUp`) via `stats_lvl_inc.nss` | `nwn_wiki/players/levels.py` → First to 40 / First to 60 | `stat-levelup-log` |
+| `boss_kills` | `bst_ondeath.nss` (bestiary OnDeath wrapper) via `stats_boss_inc.nss`; fight clock stamped in `bst_ondamage.nss` | `nwn_wiki/players/bosskills.py` → boss page "Fastest kill", Bosses index column, boss award (table empty until named) | `stat-boss-kill-log` |
 
 ### Donations Chest (`chest_events`)
 
@@ -97,3 +98,40 @@ the **first** row per character at or above a level, so a relevel never moves a 
 a level whose own row is missing still counts. Admins and DM rows are dropped at read
 time, like every collector; a frozen Hall of Fame counts only level-ups before its
 freeze date.
+
+### Boss kills (`boss_kills`)
+
+One row per PC-credited kill of a **Roll-of-the-Fallen registry boss**: canonical
+`resref` (+ the `boss_resref` that died, for variants), boss name, area, the killing
+blow's character (`killer_uuid` / `_cdkey` / `_player` / `_name`, falling back to the
+first contributor), `is_dm` (the killing blow came from a DM or a DM's summon),
+`party_n`, `solo`, `party_uuids` / `party_cdkeys` / `party_names` (JSON arrays, same
+order, killer included), `started_at`, `fight_s`, `resets`, unix `at`. DDL
+`StatsBoss_InitDb()`, stamp `StatsBoss_NoteDamage()` and writer `StatsBoss_Record()`
+live in `stats_boss_inc.nss`; `onmoduleload.nss` calls the first, `bst_ondamage.nss`
+the second, `bst_ondeath.nss` the third (both bestiary wrappers are standalone event
+scripts installed at runtime by `bst_install`, not includes).
+
+- **Party = the bestiary's party.** The `bst_ctrb_N` contributor list on the boss, with
+  the killing blow folded in -- the same set `Bst_RecordKill` credits, so the wiki's
+  boss figures and the bestiary's Solo/Party counts can never disagree. Like the
+  bestiary, a contributor need not be in the area at the kill, and a kill with no PC
+  contributor (trap, DM, environment) writes no row.
+- **Membership** is `ENR_IsRegistryBoss()` (`enr_inc.nss`): one `respawndb` lookup per
+  creature life, cached as `enr_isboss`, already paid by the enrage system for any boss
+  a PC hits. The generated registry block is never touched.
+- **The fight clock is a local, not a write.** `sbk_t0` is stamped (NWNX
+  `GetHighResTimeStamp().seconds`, as `bleeding.nss` does) on the PC hit that opens a
+  fight, detected by enr_inc's own marker: `enr_snap` is set by the first PC damage of
+  a life and deleted by `ENR_DoReset`. So **a boss that resets** (abandoned for
+  `BOSS_RESET_SECONDS`, healed, kit restored, sent home) **restarts its clock** at the
+  next hit and bumps `resets` -- a reset fight is a new fight, not a slow one. A boss
+  merely **leashed** home keeps its wounds and its clock. The contributor list is the
+  bestiary's and is *not* cleared by a reset, so someone who fought before a reset is
+  still in the party.
+- **No clock, no record.** A boss that dies to its very first hit (no OnDamaged ran)
+  logs `started_at` / `fight_s` NULL; the reader never lets it set a fastest kill.
+- **Reader rules** (`bosskills.py`): a fastest kill needs a clock, no DM blow and **no
+  admin anywhere in the party**; tallies credit each non-admin member once per kill and
+  skip DM-blow kills. A frozen Hall of Fame counts only kills before its freeze date.
+

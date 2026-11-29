@@ -9,6 +9,7 @@
 #include "bst_db"
 #include "brd_db"
 #include "ll_xp_inc"
+#include "stats_boss_inc"
 
 // Walk the master chain to the owning PC; returns OBJECT_INVALID if none is a PC.
 object Bst_OwningPC(object o)
@@ -97,6 +98,17 @@ void main()
     }
 
     int bParty = (nValid > 1);
+
+    // Season 3 boss kill log (statsdb.boss_kills, stats_boss_inc; roadmap
+    // stat-boss-kill-log): one row for a registry boss, with the same party
+    // the bestiary is about to credit. No-op for every other creature. The
+    // raw killing blow is re-walked here only to flag a DM's (oKiller already
+    // drops DMs).
+    {
+        object oBlow = GetLastKiller();
+        while (GetIsObjectValid(GetMaster(oBlow))) oBlow = GetMaster(oBlow);
+        StatsBoss_Record(oCre, oKiller, GetIsDM(oBlow));
+    }
 
     // Harvest of Shadows: a PC-credited kill may leave a pumpkin (no-op
     // outside the event window; never from a skeleton).

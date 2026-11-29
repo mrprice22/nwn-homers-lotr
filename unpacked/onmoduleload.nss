@@ -41,6 +41,7 @@
 #include "loot_db"
 #include "stats_db"
 #include "stats_lvl_inc"
+#include "stats_boss_inc"
 
 
 void main()
@@ -378,5 +379,7 @@ Stats_InitDb();
 // Level-up log (roadmap: stat-levelup-log; writer mod_level). Each collector
 // keeps its own DDL in its own include, so stats_db.nss stays untouched.
 StatsLvl_InitDb();
+// Boss kill log (roadmap stat-boss-kill-log): its own include too.
+StatsBoss_InitDb();
 
 }   //end of main
