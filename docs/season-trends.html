@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Season Trends</title>
+  <script>document.documentElement.classList.add('js-nav','nav-pending');</script>
+  <link rel="stylesheet" href="./assets/style.css">
+  <link rel="stylesheet" href="./assets/theme.css">
+  <link rel="icon" href="./assets/favicon.png">
+  <script src="./assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./index.html"><img class="site-header-img" width="1881" height="195" data-header-images="[{&quot;src&quot;:&quot;./assets/header.png&quot;,&quot;w&quot;:1881,&quot;h&quot;:195},{&quot;src&quot;:&quot;./assets/header_02.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:314},{&quot;src&quot;:&quot;./assets/header_03.png&quot;,&quot;w&quot;:1919,&quot;h&quot;:333},{&quot;src&quot;:&quot;./assets/header_04.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:254}]" alt="Home"><script>(function(){var i=document.currentScript.previousElementSibling,a=JSON.parse(i.dataset.headerImages),p=a[Math.floor(Math.random()*a.length)];if(p.w){i.width=p.w;i.height=p.h;}i.src=p.src;})();</script><noscript><img class="site-header-img" src="./assets/header.png" width="1881" height="195" alt="Home"></noscript></a>
+    <nav>
+      <a href="./map/index.html">Map</a>
+      <a href="./areas/index.html">Areas</a>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Creatures &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="./creatures/index.html">All Creatures</a>
+          <a href="./creatures/by-area/index.html">By Area</a>
+          <a href="./creatures/by-cr/index.html">By Challenge Rating</a>
+          <a href="./creatures/by-race/index.html">By Race</a>
+          <a href="./creatures/search.html">Search</a>
+          <a href="./creatures/bosses.html">Bosses</a>
+          <a href="./creatures/pictures.html">Pictures</a>
+          <a href="./creatures/inaccessible/index.html">Inaccessible</a>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Items &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="./items/index.html">Accessible</a>
+          <a href="./items/inaccessible/index.html">Inaccessible</a>
+          <a href="./items/properties/index.html">By Property</a>
+          <a href="./items/search.html">Search</a>
+          <a href="./items/most-equipped.html">Most Equipped</a>
+        </div>
+      </div>
+      <a href="./stores/index.html">Stores</a>
+      <a href="./conversations/index.html">Conversations</a>
+      <a href="./factions.html">Factions</a>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Quests &#9660;</span><div class="nav-dropdown-menu"><a href="./manual/QuestGuide.html">Quest Guide</a>
+<a href="./quests/index.html">Journal Entries</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Players &#9660;</span><div class="nav-dropdown-menu"><a href="./manual/Roadmap.html">Roadmap &amp; Player Ideas</a>
+<a href="./characters/online.html">Who&#x27;s Online</a>
+<a href="./players/index.html">Players</a>
+<a href="./characters/index.html">Characters</a>
+<a href="./characters/leaderboards.html">Leaderboards</a>
+<a href="./players/achievements.html">Hall of Fame</a>
+<a href="./activity.html">Player Activity</a>
+<a href="./season-trends.html" class="nav-current" aria-current="page">Season Trends</a>
+<a href="./manual/ServerFirsts.html">Server Firsts</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Documents &#9660;</span><div class="nav-dropdown-menu"><a href="./manual/Customizations.html">Customizations</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Customizations</span><div class="nav-submenu-menu"><a href="./manual/Customizations/Combat.html">Combat</a>
+<a href="./manual/Customizations/Crafting.html">Appearance &amp;amp; Crafting</a>
+<a href="./manual/Customizations/Death.html">Death, Dying &amp;amp; Respawn</a>
+<a href="./manual/Customizations/Factions.html">Good/Evil Faction</a>
+<a href="./manual/Customizations/Items.html">Custom Gameplay Items</a>
+<a href="./manual/Customizations/LegendaryFeats.html">Legendary Feats</a>
+<a href="./manual/Customizations/Loot.html">Rolled Loot (Season 3)</a>
+<a href="./manual/Customizations/NotABug.html">Looks Like a Bug — Isn&#x27;t</a>
+<a href="./manual/Customizations/Progression.html">Character Progression</a>
+<a href="./manual/Customizations/Spells.html">Spell Changes</a>
+<a href="./manual/Customizations/Stock.html">Not Changed (Stock Standard)</a>
+<a href="./manual/Customizations/Systems.html">Notable Custom Systems</a></div></div>
+<a href="./manual/MeaningWave.html">MeaningWave: A Guide to the Guides</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Draft</span><div class="nav-submenu-menu"><a href="./manual/Draft/CasterGear.html">Caster Signature Gear — Homer&#x27;s LOTR</a>
+<a href="./manual/Draft/ForkDiff.html">Fork diff: 2008 and 2009 vs. Legendary LotR</a>
+<a href="./manual/Draft/Gem-Socketing.html">Slotted Items (Gem Socketing) — Design Notes</a>
+<a href="./manual/Draft/LegendaryFeats.html">Legendary Feats</a>
+<a href="./manual/Draft/LevelingGuide.html">Leveling Guide</a>
+<a href="./manual/Draft/Loot-Overhaul.html">Loot Overhaul — Design Notes</a>
+<a href="./manual/Draft/Quest Ideas.html">Quest Ideas (Draft Concepts)</a>
+<a href="./manual/Draft/boss-updates.html">Endgame Difficulty — Tactical, Not Spongy</a></div></div></div></div>
+      
+    </nav>
+  </header>
+  <main>
+<h1>Season Trends</h1>
+<p class="muted">Every season on one axis, lined up by <strong>week since launch</strong> (week 1 = launch day + 6). Only finished weeks are drawn, so the live season's line stops at its last complete week. Hover a point for its value.</p>
+<h2>At a glance</h2>
+<div style="overflow-x:auto;"><table class="data"><thead><tr><th></th><th><span style="color:#257de0">&#9632;</span> Season 1</th><th><span style="color:#f47230">&#9632;</span> Season 2</th></tr></thead><tbody>
+<tr><th>Launched</th><td>May 4, 2026</td><td>Aug 13, 2026</td></tr>
+<tr><th>Ended</th><td>Aug 13, 2026</td><td>still running</td></tr>
+<tr><th>Weeks counted</th><td>14</td><td>15</td></tr>
+<tr><th>Players (accounts)</th><td>83</td><td>147</td></tr>
+<tr><th>Sessions</th><td>3,176</td><td>5,141</td></tr>
+<tr><th>Play-hours</th><td>1,556</td><td>2,678</td></tr>
+<tr><th>Play-hours per week</th><td>111</td><td>179</td></tr>
+<tr><th>Median hours per player</th><td>1.6</td><td>0.8</td></tr>
+<tr><th>Peak concurrent</th><td>6</td><td>8</td></tr>
+<tr><th>Creatures slain</th><td>43,897</td><td>158,793</td></tr>
+<tr><th>Server firsts</th><td>210</td><td>199</td></tr>
+</tbody></table></div>
+<h2>Active players per week</h2>
+<p class="muted">Distinct accounts that logged in at least once that week. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="Active players per week" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">Active players per week</text>
+<line x1="268.0" y1="38" x2="284.0" y2="38" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="289.0" y="42" font-size="11" fill="#3a3a3a">Season 1</text>
+<line x1="350.0" y1="38" x2="366.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="371.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">players</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">10</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">20</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">30</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">40</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">50</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="55.0,236.0 94.2,252.0 133.4,196.0 172.6,196.0 211.9,164.0 251.1,172.0 290.3,144.0 329.5,140.0 368.7,176.0 407.9,144.0 447.1,184.0 486.4,184.0 525.6,200.0 564.8,224.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="236.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="236.0" r="9" fill="transparent"><title>Season 1 · 1: 5</title></circle>
+<circle cx="94.2" cy="252.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="252.0" r="9" fill="transparent"><title>Season 1 · 2: 1</title></circle>
+<circle cx="133.4" cy="196.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="196.0" r="9" fill="transparent"><title>Season 1 · 3: 15</title></circle>
+<circle cx="172.6" cy="196.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="196.0" r="9" fill="transparent"><title>Season 1 · 4: 15</title></circle>
+<circle cx="211.9" cy="164.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="164.0" r="9" fill="transparent"><title>Season 1 · 5: 23</title></circle>
+<circle cx="251.1" cy="172.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="172.0" r="9" fill="transparent"><title>Season 1 · 6: 21</title></circle>
+<circle cx="290.3" cy="144.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="144.0" r="9" fill="transparent"><title>Season 1 · 7: 28</title></circle>
+<circle cx="329.5" cy="140.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="140.0" r="9" fill="transparent"><title>Season 1 · 8: 29</title></circle>
+<circle cx="368.7" cy="176.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="176.0" r="9" fill="transparent"><title>Season 1 · 9: 20</title></circle>
+<circle cx="407.9" cy="144.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="144.0" r="9" fill="transparent"><title>Season 1 · 10: 28</title></circle>
+<circle cx="447.1" cy="184.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="184.0" r="9" fill="transparent"><title>Season 1 · 11: 18</title></circle>
+<circle cx="486.4" cy="184.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="184.0" r="9" fill="transparent"><title>Season 1 · 12: 18</title></circle>
+<circle cx="525.6" cy="200.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="200.0" r="9" fill="transparent"><title>Season 1 · 13: 14</title></circle>
+<circle cx="564.8" cy="224.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="224.0" r="9" fill="transparent"><title>Season 1 · 14: 8</title></circle>
+<polyline points="55.0,168.0 94.2,112.0 133.4,112.0 172.6,128.0 211.9,156.0 251.1,140.0 290.3,152.0 329.5,168.0 368.7,128.0 407.9,164.0 447.1,132.0 486.4,136.0 525.6,152.0 564.8,164.0 604.0,200.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="168.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="168.0" r="9" fill="transparent"><title>Season 2 · 1: 22</title></circle>
+<circle cx="94.2" cy="112.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="112.0" r="9" fill="transparent"><title>Season 2 · 2: 36</title></circle>
+<circle cx="133.4" cy="112.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="112.0" r="9" fill="transparent"><title>Season 2 · 3: 36</title></circle>
+<circle cx="172.6" cy="128.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="128.0" r="9" fill="transparent"><title>Season 2 · 4: 32</title></circle>
+<circle cx="211.9" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="156.0" r="9" fill="transparent"><title>Season 2 · 5: 25</title></circle>
+<circle cx="251.1" cy="140.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="140.0" r="9" fill="transparent"><title>Season 2 · 6: 29</title></circle>
+<circle cx="290.3" cy="152.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="152.0" r="9" fill="transparent"><title>Season 2 · 7: 26</title></circle>
+<circle cx="329.5" cy="168.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="168.0" r="9" fill="transparent"><title>Season 2 · 8: 22</title></circle>
+<circle cx="368.7" cy="128.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="128.0" r="9" fill="transparent"><title>Season 2 · 9: 32</title></circle>
+<circle cx="407.9" cy="164.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="164.0" r="9" fill="transparent"><title>Season 2 · 10: 23</title></circle>
+<circle cx="447.1" cy="132.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="132.0" r="9" fill="transparent"><title>Season 2 · 11: 31</title></circle>
+<circle cx="486.4" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="136.0" r="9" fill="transparent"><title>Season 2 · 12: 30</title></circle>
+<circle cx="525.6" cy="152.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="152.0" r="9" fill="transparent"><title>Season 2 · 13: 26</title></circle>
+<circle cx="564.8" cy="164.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="164.0" r="9" fill="transparent"><title>Season 2 · 14: 23</title></circle>
+<circle cx="604.0" cy="200.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="200.0" r="9" fill="transparent"><title>Season 2 · 15: 14</title></circle>
+<text x="612.0" y="204.0" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="572.8" y="228.0" font-size="11" fill="#3a3a3a">Season 1</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 1</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td>5</td><td>22</td></tr><tr><td>Week 2</td><td>1</td><td>36</td></tr><tr><td>Week 3</td><td>15</td><td>36</td></tr><tr><td>Week 4</td><td>15</td><td>32</td></tr><tr><td>Week 5</td><td>23</td><td>25</td></tr><tr><td>Week 6</td><td>21</td><td>29</td></tr><tr><td>Week 7</td><td>28</td><td>26</td></tr><tr><td>Week 8</td><td>29</td><td>22</td></tr><tr><td>Week 9</td><td>20</td><td>32</td></tr><tr><td>Week 10</td><td>28</td><td>23</td></tr><tr><td>Week 11</td><td>18</td><td>31</td></tr><tr><td>Week 12</td><td>18</td><td>30</td></tr><tr><td>Week 13</td><td>14</td><td>26</td></tr><tr><td>Week 14</td><td>8</td><td>23</td></tr><tr><td>Week 15</td><td></td><td>14</td></tr></tbody></table></div></details>
+<h2>Play-hours per week</h2>
+<p class="muted">Combined time online across every account. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="Play-hours per week" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">Play-hours per week</text>
+<line x1="268.0" y1="38" x2="284.0" y2="38" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="289.0" y="42" font-size="11" fill="#3a3a3a">Season 1</text>
+<line x1="350.0" y1="38" x2="366.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="371.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">hours</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">100</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">200</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">300</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">400</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">500</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="55.0,253.2 94.2,256.0 133.4,229.8 172.6,214.4 211.9,198.8 251.1,188.2 290.3,147.4 329.5,173.8 368.7,199.3 407.9,185.2 447.1,219.9 486.4,209.9 525.6,233.8 564.8,252.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="253.2" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="253.2" r="9" fill="transparent"><title>Season 1 · 1: 7</title></circle>
+<circle cx="94.2" cy="256.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="256.0" r="9" fill="transparent"><title>Season 1 · 2: 0</title></circle>
+<circle cx="133.4" cy="229.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="229.8" r="9" fill="transparent"><title>Season 1 · 3: 66</title></circle>
+<circle cx="172.6" cy="214.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="214.4" r="9" fill="transparent"><title>Season 1 · 4: 104</title></circle>
+<circle cx="211.9" cy="198.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="198.8" r="9" fill="transparent"><title>Season 1 · 5: 143</title></circle>
+<circle cx="251.1" cy="188.2" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="188.2" r="9" fill="transparent"><title>Season 1 · 6: 170</title></circle>
+<circle cx="290.3" cy="147.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="147.4" r="9" fill="transparent"><title>Season 1 · 7: 272</title></circle>
+<circle cx="329.5" cy="173.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="173.8" r="9" fill="transparent"><title>Season 1 · 8: 206</title></circle>
+<circle cx="368.7" cy="199.3" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="199.3" r="9" fill="transparent"><title>Season 1 · 9: 142</title></circle>
+<circle cx="407.9" cy="185.2" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="185.2" r="9" fill="transparent"><title>Season 1 · 10: 177</title></circle>
+<circle cx="447.1" cy="219.9" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="219.9" r="9" fill="transparent"><title>Season 1 · 11: 90</title></circle>
+<circle cx="486.4" cy="209.9" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="209.9" r="9" fill="transparent"><title>Season 1 · 12: 115</title></circle>
+<circle cx="525.6" cy="233.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="233.8" r="9" fill="transparent"><title>Season 1 · 13: 56</title></circle>
+<circle cx="564.8" cy="252.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="252.0" r="9" fill="transparent"><title>Season 1 · 14: 10</title></circle>
+<polyline points="55.0,191.2 94.2,163.2 133.4,157.2 172.6,164.9 211.9,208.2 251.1,208.5 290.3,181.4 329.5,209.0 368.7,178.5 407.9,164.8 447.1,177.8 486.4,181.0 525.6,178.7 564.8,194.8 604.0,209.7" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="191.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="191.2" r="9" fill="transparent"><title>Season 2 · 1: 162</title></circle>
+<circle cx="94.2" cy="163.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="163.2" r="9" fill="transparent"><title>Season 2 · 2: 232</title></circle>
+<circle cx="133.4" cy="157.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="157.2" r="9" fill="transparent"><title>Season 2 · 3: 247</title></circle>
+<circle cx="172.6" cy="164.9" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="164.9" r="9" fill="transparent"><title>Season 2 · 4: 228</title></circle>
+<circle cx="211.9" cy="208.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="208.2" r="9" fill="transparent"><title>Season 2 · 5: 120</title></circle>
+<circle cx="251.1" cy="208.5" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="208.5" r="9" fill="transparent"><title>Season 2 · 6: 119</title></circle>
+<circle cx="290.3" cy="181.4" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="181.4" r="9" fill="transparent"><title>Season 2 · 7: 187</title></circle>
+<circle cx="329.5" cy="209.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="209.0" r="9" fill="transparent"><title>Season 2 · 8: 118</title></circle>
+<circle cx="368.7" cy="178.5" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="178.5" r="9" fill="transparent"><title>Season 2 · 9: 194</title></circle>
+<circle cx="407.9" cy="164.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="164.8" r="9" fill="transparent"><title>Season 2 · 10: 228</title></circle>
+<circle cx="447.1" cy="177.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="177.8" r="9" fill="transparent"><title>Season 2 · 11: 196</title></circle>
+<circle cx="486.4" cy="181.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="181.0" r="9" fill="transparent"><title>Season 2 · 12: 187</title></circle>
+<circle cx="525.6" cy="178.7" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="178.7" r="9" fill="transparent"><title>Season 2 · 13: 193</title></circle>
+<circle cx="564.8" cy="194.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="194.8" r="9" fill="transparent"><title>Season 2 · 14: 153</title></circle>
+<circle cx="604.0" cy="209.7" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="209.7" r="9" fill="transparent"><title>Season 2 · 15: 116</title></circle>
+<text x="612.0" y="213.7" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="572.8" y="256.0" font-size="11" fill="#3a3a3a">Season 1</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 1</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td>7</td><td>162</td></tr><tr><td>Week 2</td><td>0</td><td>232</td></tr><tr><td>Week 3</td><td>66</td><td>247</td></tr><tr><td>Week 4</td><td>104</td><td>228</td></tr><tr><td>Week 5</td><td>143</td><td>120</td></tr><tr><td>Week 6</td><td>170</td><td>119</td></tr><tr><td>Week 7</td><td>272</td><td>187</td></tr><tr><td>Week 8</td><td>206</td><td>118</td></tr><tr><td>Week 9</td><td>142</td><td>194</td></tr><tr><td>Week 10</td><td>177</td><td>228</td></tr><tr><td>Week 11</td><td>90</td><td>196</td></tr><tr><td>Week 12</td><td>115</td><td>187</td></tr><tr><td>Week 13</td><td>56</td><td>193</td></tr><tr><td>Week 14</td><td>10</td><td>153</td></tr><tr><td>Week 15</td><td></td><td>116</td></tr></tbody></table></div></details>
+<h2>New players per week</h2>
+<p class="muted">Accounts seen for the first time this season. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="New players per week" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">New players per week</text>
+<line x1="268.0" y1="38" x2="284.0" y2="38" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="289.0" y="42" font-size="11" fill="#3a3a3a">Season 1</text>
+<line x1="350.0" y1="38" x2="366.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="371.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">players</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">5</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">10</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">15</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">20</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">25</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="55.0,216.0 94.2,256.0 133.4,152.0 172.6,256.0 211.9,200.0 251.1,192.0 290.3,152.0 329.5,176.0 368.7,232.0 407.9,168.0 447.1,248.0 486.4,224.0 525.6,224.0 564.8,224.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="216.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="216.0" r="9" fill="transparent"><title>Season 1 · 1: 5</title></circle>
+<circle cx="94.2" cy="256.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="256.0" r="9" fill="transparent"><title>Season 1 · 2: 0</title></circle>
+<circle cx="133.4" cy="152.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="152.0" r="9" fill="transparent"><title>Season 1 · 3: 13</title></circle>
+<circle cx="172.6" cy="256.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="256.0" r="9" fill="transparent"><title>Season 1 · 4: 0</title></circle>
+<circle cx="211.9" cy="200.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="200.0" r="9" fill="transparent"><title>Season 1 · 5: 7</title></circle>
+<circle cx="251.1" cy="192.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="192.0" r="9" fill="transparent"><title>Season 1 · 6: 8</title></circle>
+<circle cx="290.3" cy="152.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="152.0" r="9" fill="transparent"><title>Season 1 · 7: 13</title></circle>
+<circle cx="329.5" cy="176.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="176.0" r="9" fill="transparent"><title>Season 1 · 8: 10</title></circle>
+<circle cx="368.7" cy="232.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="232.0" r="9" fill="transparent"><title>Season 1 · 9: 3</title></circle>
+<circle cx="407.9" cy="168.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="168.0" r="9" fill="transparent"><title>Season 1 · 10: 11</title></circle>
+<circle cx="447.1" cy="248.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="248.0" r="9" fill="transparent"><title>Season 1 · 11: 1</title></circle>
+<circle cx="486.4" cy="224.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="224.0" r="9" fill="transparent"><title>Season 1 · 12: 4</title></circle>
+<circle cx="525.6" cy="224.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="224.0" r="9" fill="transparent"><title>Season 1 · 13: 4</title></circle>
+<circle cx="564.8" cy="224.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="224.0" r="9" fill="transparent"><title>Season 1 · 14: 4</title></circle>
+<polyline points="55.0,80.0 94.2,96.0 133.4,160.0 172.6,168.0 211.9,224.0 251.1,208.0 290.3,200.0 329.5,200.0 368.7,160.0 407.9,200.0 447.1,208.0 486.4,160.0 525.6,176.0 564.8,200.0 604.0,224.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="80.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="80.0" r="9" fill="transparent"><title>Season 2 · 1: 22</title></circle>
+<circle cx="94.2" cy="96.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="96.0" r="9" fill="transparent"><title>Season 2 · 2: 20</title></circle>
+<circle cx="133.4" cy="160.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="160.0" r="9" fill="transparent"><title>Season 2 · 3: 12</title></circle>
+<circle cx="172.6" cy="168.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="168.0" r="9" fill="transparent"><title>Season 2 · 4: 11</title></circle>
+<circle cx="211.9" cy="224.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="224.0" r="9" fill="transparent"><title>Season 2 · 5: 4</title></circle>
+<circle cx="251.1" cy="208.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="208.0" r="9" fill="transparent"><title>Season 2 · 6: 6</title></circle>
+<circle cx="290.3" cy="200.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="200.0" r="9" fill="transparent"><title>Season 2 · 7: 7</title></circle>
+<circle cx="329.5" cy="200.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="200.0" r="9" fill="transparent"><title>Season 2 · 8: 7</title></circle>
+<circle cx="368.7" cy="160.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="160.0" r="9" fill="transparent"><title>Season 2 · 9: 12</title></circle>
+<circle cx="407.9" cy="200.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="200.0" r="9" fill="transparent"><title>Season 2 · 10: 7</title></circle>
+<circle cx="447.1" cy="208.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="208.0" r="9" fill="transparent"><title>Season 2 · 11: 6</title></circle>
+<circle cx="486.4" cy="160.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="160.0" r="9" fill="transparent"><title>Season 2 · 12: 12</title></circle>
+<circle cx="525.6" cy="176.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="176.0" r="9" fill="transparent"><title>Season 2 · 13: 10</title></circle>
+<circle cx="564.8" cy="200.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="200.0" r="9" fill="transparent"><title>Season 2 · 14: 7</title></circle>
+<circle cx="604.0" cy="224.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="224.0" r="9" fill="transparent"><title>Season 2 · 15: 4</title></circle>
+<text x="572.8" y="228.0" font-size="11" fill="#3a3a3a">Season 1</text>
+<text x="612.0" y="241.0" font-size="11" fill="#3a3a3a">Season 2</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 1</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td>5</td><td>22</td></tr><tr><td>Week 2</td><td>0</td><td>20</td></tr><tr><td>Week 3</td><td>13</td><td>12</td></tr><tr><td>Week 4</td><td>0</td><td>11</td></tr><tr><td>Week 5</td><td>7</td><td>4</td></tr><tr><td>Week 6</td><td>8</td><td>6</td></tr><tr><td>Week 7</td><td>13</td><td>7</td></tr><tr><td>Week 8</td><td>10</td><td>7</td></tr><tr><td>Week 9</td><td>3</td><td>12</td></tr><tr><td>Week 10</td><td>11</td><td>7</td></tr><tr><td>Week 11</td><td>1</td><td>6</td></tr><tr><td>Week 12</td><td>4</td><td>12</td></tr><tr><td>Week 13</td><td>4</td><td>10</td></tr><tr><td>Week 14</td><td>4</td><td>7</td></tr><tr><td>Week 15</td><td></td><td>4</td></tr></tbody></table></div></details>
+<h2>Peak concurrent players per week</h2>
+<p class="muted">Most accounts online at the same moment that week. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="Peak concurrent players per week" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">Peak concurrent players per week</text>
+<line x1="268.0" y1="38" x2="284.0" y2="38" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="289.0" y="42" font-size="11" fill="#3a3a3a">Season 1</text>
+<line x1="350.0" y1="38" x2="366.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="371.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">players</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">2</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">4</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">6</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">8</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">10</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="55.0,216.0 94.2,236.0 133.4,216.0 172.6,256.0 211.9,176.0 251.1,156.0 290.3,136.0 329.5,136.0 368.7,136.0 407.9,156.0 447.1,196.0 486.4,196.0 525.6,176.0 564.8,216.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="216.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="216.0" r="9" fill="transparent"><title>Season 1 · 1: 2</title></circle>
+<circle cx="94.2" cy="236.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="236.0" r="9" fill="transparent"><title>Season 1 · 2: 1</title></circle>
+<circle cx="133.4" cy="216.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="216.0" r="9" fill="transparent"><title>Season 1 · 3: 2</title></circle>
+<circle cx="172.6" cy="256.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="256.0" r="9" fill="transparent"><title>Season 1 · 4: 0</title></circle>
+<circle cx="211.9" cy="176.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="176.0" r="9" fill="transparent"><title>Season 1 · 5: 4</title></circle>
+<circle cx="251.1" cy="156.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="156.0" r="9" fill="transparent"><title>Season 1 · 6: 5</title></circle>
+<circle cx="290.3" cy="136.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="136.0" r="9" fill="transparent"><title>Season 1 · 7: 6</title></circle>
+<circle cx="329.5" cy="136.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="136.0" r="9" fill="transparent"><title>Season 1 · 8: 6</title></circle>
+<circle cx="368.7" cy="136.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="136.0" r="9" fill="transparent"><title>Season 1 · 9: 6</title></circle>
+<circle cx="407.9" cy="156.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="156.0" r="9" fill="transparent"><title>Season 1 · 10: 5</title></circle>
+<circle cx="447.1" cy="196.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="196.0" r="9" fill="transparent"><title>Season 1 · 11: 3</title></circle>
+<circle cx="486.4" cy="196.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="196.0" r="9" fill="transparent"><title>Season 1 · 12: 3</title></circle>
+<circle cx="525.6" cy="176.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="176.0" r="9" fill="transparent"><title>Season 1 · 13: 4</title></circle>
+<circle cx="564.8" cy="216.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="216.0" r="9" fill="transparent"><title>Season 1 · 14: 2</title></circle>
+<polyline points="55.0,156.0 94.2,136.0 133.4,116.0 172.6,96.0 211.9,156.0 251.1,156.0 290.3,136.0 329.5,136.0 368.7,156.0 407.9,136.0 447.1,96.0 486.4,136.0 525.6,136.0 564.8,156.0 604.0,196.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="156.0" r="9" fill="transparent"><title>Season 2 · 1: 5</title></circle>
+<circle cx="94.2" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="136.0" r="9" fill="transparent"><title>Season 2 · 2: 6</title></circle>
+<circle cx="133.4" cy="116.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="116.0" r="9" fill="transparent"><title>Season 2 · 3: 7</title></circle>
+<circle cx="172.6" cy="96.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="96.0" r="9" fill="transparent"><title>Season 2 · 4: 8</title></circle>
+<circle cx="211.9" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="156.0" r="9" fill="transparent"><title>Season 2 · 5: 5</title></circle>
+<circle cx="251.1" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="156.0" r="9" fill="transparent"><title>Season 2 · 6: 5</title></circle>
+<circle cx="290.3" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="136.0" r="9" fill="transparent"><title>Season 2 · 7: 6</title></circle>
+<circle cx="329.5" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="136.0" r="9" fill="transparent"><title>Season 2 · 8: 6</title></circle>
+<circle cx="368.7" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="156.0" r="9" fill="transparent"><title>Season 2 · 9: 5</title></circle>
+<circle cx="407.9" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="136.0" r="9" fill="transparent"><title>Season 2 · 10: 6</title></circle>
+<circle cx="447.1" cy="96.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="96.0" r="9" fill="transparent"><title>Season 2 · 11: 8</title></circle>
+<circle cx="486.4" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="136.0" r="9" fill="transparent"><title>Season 2 · 12: 6</title></circle>
+<circle cx="525.6" cy="136.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="136.0" r="9" fill="transparent"><title>Season 2 · 13: 6</title></circle>
+<circle cx="564.8" cy="156.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="156.0" r="9" fill="transparent"><title>Season 2 · 14: 5</title></circle>
+<circle cx="604.0" cy="196.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="196.0" r="9" fill="transparent"><title>Season 2 · 15: 3</title></circle>
+<text x="612.0" y="200.0" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="572.8" y="220.0" font-size="11" fill="#3a3a3a">Season 1</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 1</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td>2</td><td>5</td></tr><tr><td>Week 2</td><td>1</td><td>6</td></tr><tr><td>Week 3</td><td>2</td><td>7</td></tr><tr><td>Week 4</td><td>0</td><td>8</td></tr><tr><td>Week 5</td><td>4</td><td>5</td></tr><tr><td>Week 6</td><td>5</td><td>5</td></tr><tr><td>Week 7</td><td>6</td><td>6</td></tr><tr><td>Week 8</td><td>6</td><td>6</td></tr><tr><td>Week 9</td><td>6</td><td>5</td></tr><tr><td>Week 10</td><td>5</td><td>6</td></tr><tr><td>Week 11</td><td>3</td><td>8</td></tr><tr><td>Week 12</td><td>3</td><td>6</td></tr><tr><td>Week 13</td><td>4</td><td>6</td></tr><tr><td>Week 14</td><td>2</td><td>5</td></tr><tr><td>Week 15</td><td></td><td>3</td></tr></tbody></table></div></details>
+<h2>Launch-week players still playing</h2>
+<p class="muted">Of the accounts that played in week 1, the share that played again in each later week. Week 1 is 100% by definition. Launch-week players: Season 1 5, Season 2 22. Not drawn for Season 1: fewer than 10 launch-week players is too few to read a curve from. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="Launch-week players still playing" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">Launch-week players still playing</text>
+<line x1="309.0" y1="38" x2="325.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="330.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">% of launch week</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0%</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">20%</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">40%</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">60%</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">80%</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">100%</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="55.0,56.0 94.2,110.6 133.4,137.8 172.6,165.0 211.9,183.2 251.1,174.2 290.3,192.4 329.5,219.6 368.7,228.8 407.9,219.6 447.1,201.4 486.4,210.6 525.6,219.6 564.8,237.8 604.0,247.0" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="56.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="56.0" r="9" fill="transparent"><title>Season 2 · 1: 100%</title></circle>
+<circle cx="94.2" cy="110.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="110.6" r="9" fill="transparent"><title>Season 2 · 2: 73%</title></circle>
+<circle cx="133.4" cy="137.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="137.8" r="9" fill="transparent"><title>Season 2 · 3: 59%</title></circle>
+<circle cx="172.6" cy="165.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="165.0" r="9" fill="transparent"><title>Season 2 · 4: 46%</title></circle>
+<circle cx="211.9" cy="183.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="183.2" r="9" fill="transparent"><title>Season 2 · 5: 36%</title></circle>
+<circle cx="251.1" cy="174.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="174.2" r="9" fill="transparent"><title>Season 2 · 6: 41%</title></circle>
+<circle cx="290.3" cy="192.4" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="192.4" r="9" fill="transparent"><title>Season 2 · 7: 32%</title></circle>
+<circle cx="329.5" cy="219.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="219.6" r="9" fill="transparent"><title>Season 2 · 8: 18%</title></circle>
+<circle cx="368.7" cy="228.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="228.8" r="9" fill="transparent"><title>Season 2 · 9: 14%</title></circle>
+<circle cx="407.9" cy="219.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="219.6" r="9" fill="transparent"><title>Season 2 · 10: 18%</title></circle>
+<circle cx="447.1" cy="201.4" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="201.4" r="9" fill="transparent"><title>Season 2 · 11: 27%</title></circle>
+<circle cx="486.4" cy="210.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="210.6" r="9" fill="transparent"><title>Season 2 · 12: 23%</title></circle>
+<circle cx="525.6" cy="219.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="219.6" r="9" fill="transparent"><title>Season 2 · 13: 18%</title></circle>
+<circle cx="564.8" cy="237.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="237.8" r="9" fill="transparent"><title>Season 2 · 14: 9%</title></circle>
+<circle cx="604.0" cy="247.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="247.0" r="9" fill="transparent"><title>Season 2 · 15: 4%</title></circle>
+<text x="612.0" y="251.0" font-size="11" fill="#3a3a3a">Season 2</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td>100%</td></tr><tr><td>Week 2</td><td>73%</td></tr><tr><td>Week 3</td><td>59%</td></tr><tr><td>Week 4</td><td>46%</td></tr><tr><td>Week 5</td><td>36%</td></tr><tr><td>Week 6</td><td>41%</td></tr><tr><td>Week 7</td><td>32%</td></tr><tr><td>Week 8</td><td>18%</td></tr><tr><td>Week 9</td><td>14%</td></tr><tr><td>Week 10</td><td>18%</td></tr><tr><td>Week 11</td><td>27%</td></tr><tr><td>Week 12</td><td>23%</td></tr><tr><td>Week 13</td><td>18%</td></tr><tr><td>Week 14</td><td>9%</td></tr><tr><td>Week 15</td><td>4%</td></tr></tbody></table></div></details>
+<h2>Server firsts so far</h2>
+<p class="muted">Cumulative count of bosses killed for the first time on the realm. A line starts the week tracking began. X axis: week of the season.</p>
+<div style="overflow-x:auto;"><svg xmlns="http://www.w3.org/2000/svg" width="700" height="300" role="img" aria-label="Server firsts so far" style="font-family:Georgia,serif;background:#fff;border:1px solid #d6d2c4;border-radius:4px;display:block;">
+<text x="350.0" y="22" text-anchor="middle" font-size="13" fill="#6b3a1c">Server firsts so far</text>
+<line x1="268.0" y1="38" x2="284.0" y2="38" stroke="#257de0" stroke-width="3" stroke-linecap="round"/><text x="289.0" y="42" font-size="11" fill="#3a3a3a">Season 1</text>
+<line x1="350.0" y1="38" x2="366.0" y2="38" stroke="#f47230" stroke-width="3" stroke-linecap="round"/><text x="371.0" y="42" font-size="11" fill="#3a3a3a">Season 2</text>
+<text x="13" y="156.0" text-anchor="middle" font-size="11" fill="#6b6b6b" transform="rotate(-90 13 156.0)">bosses</text>
+<line x1="55" y1="256.0" x2="604" y2="256.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="260.0" text-anchor="end" font-size="10" fill="#6b6b6b">0</text>
+<line x1="55" y1="216.0" x2="604" y2="216.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="220.0" text-anchor="end" font-size="10" fill="#6b6b6b">50</text>
+<line x1="55" y1="176.0" x2="604" y2="176.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="180.0" text-anchor="end" font-size="10" fill="#6b6b6b">100</text>
+<line x1="55" y1="136.0" x2="604" y2="136.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="140.0" text-anchor="end" font-size="10" fill="#6b6b6b">150</text>
+<line x1="55" y1="96.0" x2="604" y2="96.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="100.0" text-anchor="end" font-size="10" fill="#6b6b6b">200</text>
+<line x1="55" y1="56.0" x2="604" y2="56.0" stroke="#e6e2d6" stroke-width="1" stroke-dasharray="3,3"/><text x="49" y="60.0" text-anchor="end" font-size="10" fill="#6b6b6b">250</text>
+<line x1="55" y1="256" x2="604" y2="256" stroke="#9a9a9a" stroke-width="1.5"/>
+<text x="55.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">1</text>
+<text x="133.4" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">3</text>
+<text x="211.9" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">5</text>
+<text x="290.3" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">7</text>
+<text x="368.7" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">9</text>
+<text x="447.1" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">11</text>
+<text x="525.6" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">13</text>
+<text x="604.0" y="272" text-anchor="middle" font-size="11" fill="#6b6b6b">15</text>
+<polyline points="251.1,247.2 290.3,134.4 329.5,100.0 368.7,94.4 407.9,92.0 447.1,88.8 486.4,88.0 525.6,88.0 564.8,88.0" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="251.1" cy="247.2" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="247.2" r="9" fill="transparent"><title>Season 1 · 6: 11</title></circle>
+<circle cx="290.3" cy="134.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="134.4" r="9" fill="transparent"><title>Season 1 · 7: 152</title></circle>
+<circle cx="329.5" cy="100.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="100.0" r="9" fill="transparent"><title>Season 1 · 8: 195</title></circle>
+<circle cx="368.7" cy="94.4" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="94.4" r="9" fill="transparent"><title>Season 1 · 9: 202</title></circle>
+<circle cx="407.9" cy="92.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="92.0" r="9" fill="transparent"><title>Season 1 · 10: 205</title></circle>
+<circle cx="447.1" cy="88.8" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="88.8" r="9" fill="transparent"><title>Season 1 · 11: 209</title></circle>
+<circle cx="486.4" cy="88.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="88.0" r="9" fill="transparent"><title>Season 1 · 12: 210</title></circle>
+<circle cx="525.6" cy="88.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="88.0" r="9" fill="transparent"><title>Season 1 · 13: 210</title></circle>
+<circle cx="564.8" cy="88.0" r="4" fill="#257de0" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="88.0" r="9" fill="transparent"><title>Season 1 · 14: 210</title></circle>
+<polyline points="55.0,140.0 94.2,113.6 133.4,109.6 172.6,102.4 211.9,100.8 251.1,100.0 290.3,100.0 329.5,99.2 368.7,99.2 407.9,97.6 447.1,97.6 486.4,97.6 525.6,97.6 564.8,96.8 604.0,96.8" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="55.0" cy="140.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="55.0" cy="140.0" r="9" fill="transparent"><title>Season 2 · 1: 145</title></circle>
+<circle cx="94.2" cy="113.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="94.2" cy="113.6" r="9" fill="transparent"><title>Season 2 · 2: 178</title></circle>
+<circle cx="133.4" cy="109.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="133.4" cy="109.6" r="9" fill="transparent"><title>Season 2 · 3: 183</title></circle>
+<circle cx="172.6" cy="102.4" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="172.6" cy="102.4" r="9" fill="transparent"><title>Season 2 · 4: 192</title></circle>
+<circle cx="211.9" cy="100.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="211.9" cy="100.8" r="9" fill="transparent"><title>Season 2 · 5: 194</title></circle>
+<circle cx="251.1" cy="100.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="251.1" cy="100.0" r="9" fill="transparent"><title>Season 2 · 6: 195</title></circle>
+<circle cx="290.3" cy="100.0" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="290.3" cy="100.0" r="9" fill="transparent"><title>Season 2 · 7: 195</title></circle>
+<circle cx="329.5" cy="99.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="329.5" cy="99.2" r="9" fill="transparent"><title>Season 2 · 8: 196</title></circle>
+<circle cx="368.7" cy="99.2" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="368.7" cy="99.2" r="9" fill="transparent"><title>Season 2 · 9: 196</title></circle>
+<circle cx="407.9" cy="97.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="407.9" cy="97.6" r="9" fill="transparent"><title>Season 2 · 10: 198</title></circle>
+<circle cx="447.1" cy="97.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="447.1" cy="97.6" r="9" fill="transparent"><title>Season 2 · 11: 198</title></circle>
+<circle cx="486.4" cy="97.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="486.4" cy="97.6" r="9" fill="transparent"><title>Season 2 · 12: 198</title></circle>
+<circle cx="525.6" cy="97.6" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="525.6" cy="97.6" r="9" fill="transparent"><title>Season 2 · 13: 198</title></circle>
+<circle cx="564.8" cy="96.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="564.8" cy="96.8" r="9" fill="transparent"><title>Season 2 · 14: 199</title></circle>
+<circle cx="604.0" cy="96.8" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>
+<circle cx="604.0" cy="96.8" r="9" fill="transparent"><title>Season 2 · 15: 199</title></circle>
+<text x="572.8" y="92.0" font-size="11" fill="#3a3a3a">Season 1</text>
+<text x="612.0" y="105.0" font-size="11" fill="#3a3a3a">Season 2</text>
+</svg></div>
+<details><summary>Show as a table</summary><div style="overflow-x:auto;"><table class="data"><thead><tr><th>Week</th><th>Season 1</th><th>Season 2</th></tr></thead><tbody><tr><td>Week 1</td><td></td><td>145</td></tr><tr><td>Week 2</td><td></td><td>178</td></tr><tr><td>Week 3</td><td></td><td>183</td></tr><tr><td>Week 4</td><td></td><td>192</td></tr><tr><td>Week 5</td><td></td><td>194</td></tr><tr><td>Week 6</td><td>11</td><td>195</td></tr><tr><td>Week 7</td><td>152</td><td>195</td></tr><tr><td>Week 8</td><td>195</td><td>196</td></tr><tr><td>Week 9</td><td>202</td><td>196</td></tr><tr><td>Week 10</td><td>205</td><td>198</td></tr><tr><td>Week 11</td><td>209</td><td>198</td></tr><tr><td>Week 12</td><td>210</td><td>198</td></tr><tr><td>Week 13</td><td>210</td><td>198</td></tr><tr><td>Week 14</td><td>210</td><td>199</td></tr><tr><td>Week 15</td><td></td><td>199</td></tr></tbody></table></div></details>
+<h2>About these numbers</h2><ul>
+<li>Built from the server's login/logout log, the same source as <a href="activity.html">Player Activity</a>; a player is an account, however many characters it plays.</li><li>Server firsts and creatures slain come from the bestiary, which counts every season since that season's tracking began.</li><li>Character level over time is not shown: nothing records it, only each character's level today.</li>
+<li><strong>Season 1:</strong> Week 1 is the first recorded session (May 4, 2026); session capture was patchy until May 17, so weeks 1-2 undercount.</li>
+<li><strong>Season 1:</strong> Bestiary tracking (creatures slain, server firsts) began in mid-June 2026, week 6, so both totals cover only part of the season.</li>
+</ul>
+  </main>
+  <footer>generated by <a href="https://github.com/mrprice22/nwn-manager">nwn-manager</a> &mdash; <span id="wiki-generated-at" data-meta-url="./assets/meta.json">last updated Nov 29, 2026 11:49</span></footer>
+</body>
+</html>
