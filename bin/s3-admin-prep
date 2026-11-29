@@ -297,10 +297,25 @@ phase_cloudflare() {
     skip "wrangler.jsonc already binds a KV namespace"
   else
     local out id tmpd
-    tmpd=$(mktemp -d)   # no wrangler config here, so it can't try to edit one itself
-    out=$(cd "$tmpd" && timeout 120 wrangler kv namespace create "$WORKER-status" </dev/null 2>&1) || { echo "$out"; die "kv namespace create failed"; }
-    rmdir "$tmpd"
-    id=$(grep -oE '[0-9a-f]{32}' <<<"$out" | head -1)
+    # Run wrangler from an empty dir: with no config there it can't try to edit
+    # one itself. It still drops a .wrangler/ cache, hence rm -rf, not rmdir.
+    tmpd=$(mktemp -d)
+    # Reuse the namespace if an earlier run already created it -- a re-run must
+    # never mint a second one.
+    out=$(cd "$tmpd" && timeout 90 wrangler kv namespace list </dev/null 2>/dev/null) || out=""
+    id=$(python3 -c '
+import json, sys
+try: ns = json.loads(sys.argv[1])
+except ValueError: ns = []
+print(next((n["id"] for n in ns if n.get("title") == sys.argv[2]), ""))' "$out" "$WORKER-status")
+    if [[ -n $id ]]; then
+      skip "KV namespace $WORKER-status already exists ($id) -- reusing it"
+    else
+      out=$(cd "$tmpd" && timeout 120 wrangler kv namespace create "$WORKER-status" </dev/null 2>&1) \
+        || { rm -rf "$tmpd"; echo "$out"; die "kv namespace create failed"; }
+      id=$(grep -oE '[0-9a-f]{32}' <<<"$out" | head -1)
+    fi
+    rm -rf "$tmpd"
     [[ -n $id ]] || { echo "$out"; die "no namespace id in wrangler's output"; }
     python3 - "$id" <<'PY'
 import sys, pathlib
