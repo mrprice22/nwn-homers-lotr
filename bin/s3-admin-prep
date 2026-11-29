@@ -1,0 +1,430 @@
+#!/usr/bin/env bash
+# s3-admin-prep -- the admin's half of the Season 3 launch prep, in one script.
+#
+# Everything here is a step autopilot is NOT allowed to do (sudo, /etc/fstab,
+# pushing, Cloudflare, committing the admin's own work in progress). Run it, then
+# run `/autopilot epic:season3-launch`. Roadmap epic: season3-launch.
+#
+#   1. commit    commit the Dungeon Solitaire WIP (autopilot refuses a dirty tree)
+#   2. standup   roadmap item s3-stand-up, steps 1-3:
+#                  SSD dirs + /etc/fstab binds + mount + volume markers  (sudo)
+#                  seed S3's home + run dir from Season 2's (haks, tlk, override,
+#                    .ini, settings.tml, Anvil plugins, container symlinks)
+#                  shared meritdb/admindb symlinks, systemd units (installed,
+#                    NOT enabled -- S3 must not boot before its promote)
+#   3. s1        step 5: remove Season 1's app-grid shortcuts and its units
+#                  (S1 shares port 5121/8000 with S3 -- it must never start again)
+#   4. cloudflare  step 4: STATUS KV namespace + worker + STATUS_TOKEN secret
+#                  (wrangler, plus one pause while you click in the dashboard)
+#   5. roadmap   tick the s3-stand-up steps that are done, regenerate, commit
+#   6. push      push dev, nwn_manager and _s3 main
+#
+# Every phase asks before it does anything and is safe to re-run: a step that is
+# already done is detected and skipped.
+#
+# Usage:
+#   bin/s3-admin-prep                      # all phases, asking before each
+#   bin/s3-admin-prep --only standup,s1    # just those phases
+#   bin/s3-admin-prep --skip cloudflare
+#   bin/s3-admin-prep --yes                # don't ask (commit message still defaults)
+#
+# Run it as YOURSELF, not with sudo. It calls sudo for the three commands that
+# need root (back up + rewrite /etc/fstab, daemon-reload, mount) and nothing
+# else. Under sudo, git would write root-owned objects into the repos, `git push`
+# would lose your SSH agent, and `systemctl --user` would talk to root's manager
+# instead of yours.
+
+set -euo pipefail
+
+DEV=/var/home/james/GIT/nwn_homers_lotr
+S1=/var/home/james/GIT/nwn_homers_lotr_s1
+S2=/var/home/james/GIT/nwn_homers_lotr_s2
+S3=/var/home/james/GIT/nwn_homers_lotr_s3
+MGR=/var/home/james/GIT/nwn_manager
+
+SSD=/var/mnt/ssd250
+SSD_HOME=$SSD/nwn/home-s3
+SSD_RUN=$SSD/nwn/state-s3
+S2_HOME="/var/home/james/.local/share/Neverwinter Nights S2"
+S2_RUN=/var/home/james/.local/state/nwnxee-homer-s2
+S3_HOME="/var/home/james/.local/share/Neverwinter Nights S3"
+S3_RUN=/var/home/james/.local/state/nwnxee-homer-s3
+S3_INST=nwn_homers_lotr_s3
+WORKER=homers-lotr-wiki-s3
+WIKI_HOST=season3.homerslotr.com
+
+ALL_PHASES=(commit standup s1 cloudflare roadmap push)
+ONLY="" SKIP="" YES=0
+while (($#)); do
+  case $1 in
+    --only) ONLY=$2; shift ;;
+    --skip) SKIP=$2; shift ;;
+    --yes|-y) YES=1 ;;
+    -h|--help) sed -n '2,36p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+    *) echo "unknown arg: $1 (try --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+
+if ((EUID == 0)); then
+  cat >&2 <<EOF
+Don't run this with sudo. Run it as yourself:
+
+    ${SUDO_USER:+sudo -u $SUDO_USER }$DEV/bin/s3-admin-prep $*
+
+It asks for your sudo password once, for the /etc/fstab and mount steps only.
+(As root, git would leave root-owned files in the repos, git push would lose your
+SSH agent, and systemctl --user would reach root's service manager, not yours.)
+EOF
+  exit 1
+fi
+
+# ---------------------------------------------------------------- helpers
+c_b=$'\e[1m' c_g=$'\e[32m' c_y=$'\e[33m' c_r=$'\e[31m' c_0=$'\e[0m'
+hdr()  { printf '\n%s== %s ==%s\n' "$c_b" "$*" "$c_0"; }
+ok()   { printf '  %s✓%s %s\n' "$c_g" "$c_0" "$*"; }
+skip() { printf '  %s-%s %s\n' "$c_y" "$c_0" "$*"; }
+warn() { printf '  %s!%s %s\n' "$c_y" "$c_0" "$*" >&2; }
+die()  { printf '\n%sERROR:%s %s\n' "$c_r" "$c_0" "$*" >&2; exit 1; }
+ask() {  # ask "question" -> 0 for yes
+  ((YES)) && return 0
+  local a; read -r -p "  $1 [y/N] " a </dev/tty; [[ $a == [yY]* ]]
+}
+pause() { ((YES)) && return 0; read -r -p "  $1 -- press Enter when done " _ </dev/tty; }
+want() {  # want <phase>
+  local p=$1
+  [[ -n $ONLY && ",$ONLY," != *",$p,"* ]] && return 1
+  [[ -n $SKIP && ",$SKIP," == *",$p,"* ]] && return 1
+  return 0
+}
+lowio() { nice -n 19 ionice -c3 "$@"; }   # never outrank the live season
+
+DONE_STEPS=()   # s3-stand-up manual_steps indices (0-based), filled by phase_roadmap
+
+for r in "$DEV" "$S2" "$S3" "$MGR"; do [[ -d $r/.git ]] || die "missing repo $r"; done
+
+# ================================================================ 1. commit
+phase_commit() {
+  hdr "1/6  Commit the Dungeon Solitaire work in progress (dev repo)"
+  cd "$DEV"
+  local dirty
+  dirty=$(git status --porcelain -- . ':!bin/s3-admin-prep')
+  if [[ -n $(git status --porcelain -- bin/s3-admin-prep) ]]; then
+    git add bin/s3-admin-prep
+    git commit -q -m "bin/s3-admin-prep: the admin's half of the Season 3 launch prep
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- bin/s3-admin-prep
+    ok "committed bin/s3-admin-prep on its own"
+  fi
+  if [[ -z $dirty ]]; then skip "working tree already clean"; return; fi
+
+  git status --short | sed 's/^/    /' | head -70  || true
+  echo "    ($(git status --porcelain | wc -l) paths)"
+  python3 bin/roadmap-lint.py >/dev/null || die "roadmap-lint fails -- fix roadmap.yaml before committing"
+  ok "roadmap-lint clean"
+  ask "Commit ALL of the above to main?" || { skip "not committed -- autopilot will refuse to start on this tree"; return; }
+
+  local msg="Dungeon Solitaire: NUI card table (DsTableWindow + TableSnapshot), conversations removed"
+  if ((! YES)); then
+    local m; read -r -p "  Commit message [$msg]: " m </dev/tty; [[ -n $m ]] && msg=$m
+  fi
+  git add -A
+  git commit -q -m "$msg"
+  ok "committed $(git rev-parse --short HEAD): $msg"
+  [[ -z $(git status --porcelain) ]] || warn "tree still not clean: $(git status --porcelain | wc -l) paths"
+}
+
+# ================================================================ 2. standup
+fstab_line() {  # fstab_line <ssd dir> <target>  (spaces escaped as \040)
+  printf '%s %s none bind,nofail,x-systemd.requires=%s 0 0' "$1" "${2// /\\040}" "$SSD"
+}
+
+phase_standup() {
+  hdr "2/6  Stand up Season 3 on the SSD (s3-stand-up steps 1-3)"
+  findmnt -n "$SSD" >/dev/null || die "$SSD is not mounted"
+  systemctl --user is-active --quiet "nwn-season-server@$S3_INST.service" \
+    && die "the Season 3 server is running -- this phase must run before its first boot"
+  local free; free=$(df --output=avail -BG "$SSD" | tail -1 | tr -dc 0-9)
+  ((free >= 30)) || die "only ${free}G free on the SSD; Season 3 needs ~10G now and grows like Season 2 (21G run dir)"
+  echo "  SSD free: ${free}G.  Will create:"
+  echo "    $SSD_HOME  -> bind at  $S3_HOME"
+  echo "    $SSD_RUN  -> bind at  $S3_RUN"
+  echo "  then copy ~8G of haks/tlk/override from Season 2 at idle I/O priority."
+  ask "Go ahead?" || { skip "skipped"; return; }
+
+  # --- step 1: dirs, fstab, mount, markers ------------------------------
+  local d
+  for d in "$SSD_HOME" "$SSD_RUN" "$S3_HOME" "$S3_RUN"; do mkdir -p "$d"; done
+  for d in "$S3_HOME" "$S3_RUN"; do
+    if ! findmnt --mountpoint "$d" >/dev/null && [[ -n $(ls -A "$d") ]]; then
+      die "$d is not mounted but is NOT empty -- refusing to hide its contents under a bind mount"
+    fi
+  done
+
+  local l_home l_run need=()
+  l_home=$(fstab_line "$SSD_HOME" "$S3_HOME")
+  l_run=$(fstab_line "$SSD_RUN" "$S3_RUN")
+  grep -qxF "$l_run"  /etc/fstab || need+=("$l_run")
+  grep -qxF "$l_home" /etc/fstab || need+=("$l_home")
+  if ((${#need[@]})); then
+    local anchor tmp before after
+    anchor=$(grep -n -F "/var/mnt/ssd250/nwn/home-s2 " /etc/fstab | cut -d: -f1 | tail -1)
+    [[ -n $anchor ]] || die "can't find Season 2's home-s2 line in /etc/fstab to insert after"
+    tmp=$(mktemp)
+    { head -n "$anchor" /etc/fstab; printf '%s\n' "${need[@]}"; tail -n +"$((anchor + 1))" /etc/fstab; } >"$tmp"
+    # The live fstab already carries 1 error + 1 warning (/var/home before /var),
+    # so the test is "adding our lines changes nothing", not "zero findings".
+    before=$(findmnt --verify 2>/dev/null | grep 'parse error' || true)
+    after=$(findmnt --verify --tab-file "$tmp" 2>/dev/null | grep 'parse error' || true)
+    [[ $before == "$after" ]] || { rm -f "$tmp"; die "new fstab changes findmnt --verify ('$before' -> '$after'); not writing it"; }
+    echo "  sudo: back up /etc/fstab and add ${#need[@]} line(s) after line $anchor:"
+    printf '    %s\n' "${need[@]}"
+    sudo cp -a /etc/fstab "/etc/fstab.pre-s3-$(date +%Y%m%d-%H%M%S)"
+    sudo tee /etc/fstab <"$tmp" >/dev/null     # tee keeps the inode + SELinux label
+    rm -f "$tmp"
+    sudo systemctl daemon-reload
+    ok "/etc/fstab updated (backup /etc/fstab.pre-s3-*)"
+  else
+    skip "/etc/fstab already has both Season 3 binds"
+  fi
+
+  for d in "$S3_HOME" "$S3_RUN"; do
+    if ! findmnt --mountpoint "$d" >/dev/null; then sudo mount "$d"; fi
+    findmnt -n -o SOURCE --mountpoint "$d" | grep -q sdb1 || die "$d did not mount from the SSD"
+    ok "mounted $d"
+  done
+
+  local want got
+  for d in "$S3_HOME" "$S3_RUN"; do
+    want=$(readlink -f "$d")
+    if [[ -f $d/.nwn-volume-id ]]; then
+      got=$(head -n1 "$d/.nwn-volume-id")
+      [[ $got == "$want" ]] || die "$d/.nwn-volume-id says '$got', expected '$want'"
+      skip "marker already in $d"
+    else
+      printf '%s\n' "$want" >"$d/.nwn-volume-id"; ok "wrote marker in $d"
+    fi
+  done
+
+  # --- step 2: seed home + run dir from Season 2 -------------------------
+  mkdir -p "$S3_HOME"/{modules,servervault,dmvault,localvault,nwsync,portraits,ambient,music,movies,development,database,saves}
+  for d in hak tlk override; do
+    echo "  copying $d/ from Season 2 ..."
+    lowio rsync -a --info=progress2 "$S2_HOME/$d/" "$S3_HOME/$d/"
+  done
+  for f in nwn.ini nwnplayer.ini settings.tml; do
+    [[ -e $S3_HOME/$f ]] && { skip "home/$f exists"; continue; }
+    cp -a "$S2_HOME/$f" "$S3_HOME/$f"; ok "home/$f"
+  done
+  ok "home seeded (no cryptographic_secret -- Season 3 generates its own)"
+
+  if [[ -d $S3_RUN/settings.tml ]]; then
+    rmdir "$S3_RUN/settings.tml" 2>/dev/null || die "$S3_RUN/settings.tml is a non-empty DIRECTORY (podman made it); inspect by hand"
+  fi
+  [[ -f $S3_RUN/settings.tml ]] || { cp -a "$S2_RUN/settings.tml" "$S3_RUN/settings.tml"; ok "run/settings.tml (a file)"; }
+  [[ -L $S3_RUN/anvil ]] && die "$S3_RUN/anvil is a symlink; run $S3/bin/season-anvil-fix instead"
+  mkdir -p "$S3_RUN"/anvil/{PluginData,Plugins}
+  rsync -a "$S2_RUN/anvil/Plugins/" "$S3_RUN/anvil/Plugins/"
+  ok "run/anvil/ is a real dir; plugins copied from Season 2 ($(ls "$S3_RUN/anvil/Plugins" | paste -sd' '))"
+  local link tgt n=0
+  while IFS= read -r -d '' link; do
+    tgt=$(readlink "$link"); link=$(basename "$link")
+    [[ $link == anvil ]] && continue
+    [[ -e $S3_RUN/$link || -L $S3_RUN/$link ]] && continue
+    ln -s "$tgt" "$S3_RUN/$link"; n=$((n + 1))
+  done < <(find "$S2_RUN" -maxdepth 1 -type l -print0)
+  ok "run dir: $n container symlink(s) added (they dangle on the host by design)"
+
+  # --- step 3: shared DBs, units --------------------------------------
+  (cd "$S3" && bin/season-shared-dbs.sh --apply) | sed 's/^/    /'
+  [[ -L $S3_HOME/database/meritdb.sqlite3 && -L $S3_HOME/database/admindb.sqlite3 ]] \
+    || die "shared DB symlinks missing after season-shared-dbs.sh"
+  ok "meritdb + admindb linked into Season 3"
+
+  (cd "$S3" && bin/season-units.sh --install) | tail -4 | sed 's/^/    /'
+  # _s3's --install re-pointed the SHARED @ templates and slices at _s3's
+  # systemd/ (identical today). Point them back at dev, which is where every
+  # other realm's units have always come from, so a template fix made in dev
+  # keeps reaching S2 without a promote.
+  (cd "$DEV" && bin/season-units.sh --install) >/dev/null
+  [[ $(readlink ~/.config/systemd/user/nwn-season-server@.service) == "$DEV/systemd/"* ]] \
+    || warn "shared unit templates do not point at dev any more"
+  local mounts
+  mounts=$(systemctl --user show "nwn-season-server@$S3_INST.service" -p After | tr ' ' '\n' | grep -c 'nwnxee\|Neverwinter' || true)
+  ((mounts >= 2)) || die "mounts.conf does not order Season 3 after its SSD binds (After= has $mounts matching mount units)"
+  ok "units installed, NOT enabled (enable at s3-promote); mounts.conf orders on both binds"
+  (cd "$S3" && bin/season-shortcuts.sh --install) >/dev/null && ok "Season 3 app-grid shortcuts installed"
+}
+
+# ================================================================ 3. s1
+phase_s1() {
+  hdr "3/6  Retire Season 1's shortcuts and units (s3-stand-up step 5)"
+  [[ -d $S1 ]] || { skip "no $S1"; return; }
+  systemctl --user is-active --quiet "nwn-season-server@nwn_homers_lotr_s1.service" \
+    && die "Season 1's server is RUNNING -- it shares 5121/8000 with Season 3; stop it first"
+  ls ~/.local/share/applications/*s1* 2>/dev/null | sed 's/^/    /' || true
+  ask "Remove Season 1's shortcuts and systemd instance? (its repo and data are untouched)" || { skip "skipped"; return; }
+  (cd "$S1" && bin/season-shortcuts.sh --remove) >/dev/null
+  rm -fv ~/.config/autostart/homers-lotr-monitor-s1.desktop 2>/dev/null | sed 's/^/    /' || true
+  if [[ -f ~/.config/nwn-season/nwn_homers_lotr_s1.env ]]; then
+    (cd "$S1" && bin/season-units.sh --remove) | sed 's/^/    /'
+  fi
+  local left
+  left=$(systemctl --user list-unit-files '*@nwn_homers_lotr_s1.*' --no-legend 2>/dev/null | awk '$2=="enabled"' || true)
+  [[ -z $left ]] || die "Season 1 units still enabled: $left"
+  ok "Season 1 has no shortcuts and no enabled units"
+  warn "the GNOME 'Season 1 NWN' app folder is now empty -- delete it from the app grid if it lingers"
+}
+
+# ================================================================ 4. cloudflare
+phase_cloudflare() {
+  hdr "4/6  Cloudflare: $WORKER at $WIKI_HOST (s3-stand-up step 4)"
+  ask "Set up the Season 3 worker now? (needs 'wrangler login' and a few dashboard clicks)" || { skip "skipped"; return; }
+  local who
+  who=$(timeout 90 wrangler whoami </dev/null 2>&1 || true)
+  if ! grep -qi 'logged in' <<<"$who" || grep -qi 'not logged in' <<<"$who"; then
+    echo "$who" | tail -5 | sed 's/^/    /'
+    die "wrangler is not logged in (or hung): run 'wrangler login', then: bin/s3-admin-prep --only cloudflare,roadmap,push"
+  fi
+
+  cd "$S3"
+  if grep -q '"kv_namespaces"' wrangler.jsonc; then
+    skip "wrangler.jsonc already binds a KV namespace"
+  else
+    local out id tmpd
+    tmpd=$(mktemp -d)   # no wrangler config here, so it can't try to edit one itself
+    out=$(cd "$tmpd" && timeout 120 wrangler kv namespace create "$WORKER-status" </dev/null 2>&1) || { echo "$out"; die "kv namespace create failed"; }
+    rmdir "$tmpd"
+    id=$(grep -oE '[0-9a-f]{32}' <<<"$out" | head -1)
+    [[ -n $id ]] || { echo "$out"; die "no namespace id in wrangler's output"; }
+    python3 - "$id" <<'PY'
+import sys, pathlib
+p = pathlib.Path("wrangler.jsonc"); t = p.read_text().rstrip()
+assert t.endswith("}"), "unexpected wrangler.jsonc shape"
+body = t[:-1].rstrip()
+p.write_text(body + ',\n  "kv_namespaces": [\n    { "binding": "STATUS", "id": "%s" }\n  ]\n}\n' % sys.argv[1])
+PY
+    git add wrangler.jsonc
+    git commit -q -m "wrangler: STATUS KV namespace for Who's Online
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- wrangler.jsonc
+    ok "KV namespace $id bound as STATUS (committed in _s3)"
+  fi
+  if [[ -n $(git log --oneline origin/main..main 2>/dev/null) ]]; then
+    git push -q origin main && ok "pushed _s3 main (so the worker's first build has the KV binding)"
+  fi
+
+  if timeout 90 wrangler deployments list --name "$WORKER" </dev/null >/dev/null 2>&1; then
+    skip "worker $WORKER already exists"
+  else
+    cat <<EOF
+
+  In the Cloudflare dashboard (Workers & Pages):
+    1. Create -> Import a repository -> mrprice22/nwn_homers_lotr_s3
+         project name     $WORKER        (must match wrangler.jsonc)
+         production branch main ; build command: none ; deploy command: default
+    2. Let the first build finish.
+    3. $WORKER -> Settings -> Domains & Routes -> Add -> Custom domain: $WIKI_HOST
+       (the DNS record is created for you)
+EOF
+    pause "Do those three things"
+  fi
+
+  # STATUS_TOKEN: _s3's server.env.local came from dev by cp -a, so its token is
+  # dev's. Give Season 3 its own before any worker trusts it.
+  local tok other same=0 envl=$S3/server.env.local
+  tok=$(sed -n -E 's/^SEASON_STATUS_PUSH_TOKEN="?([^"]*)"?.*/\1/p' "$envl")
+  for other in "$DEV/server.env.local" "$S2/server.env.local"; do
+    [[ -n $tok && $tok == "$(sed -n -E 's/^SEASON_STATUS_PUSH_TOKEN="?([^"]*)"?.*/\1/p' "$other" 2>/dev/null)" ]] && same=1
+  done
+  if [[ -z $tok || $same == 1 ]]; then
+    tok=$(openssl rand -hex 32)
+    sed -i -E "s|^SEASON_STATUS_PUSH_TOKEN=.*|SEASON_STATUS_PUSH_TOKEN=\"$tok\"|" "$envl"
+    ok "generated a Season-3-only SEASON_STATUS_PUSH_TOKEN in _s3/server.env.local"
+  fi
+  printf '%s' "$tok" | timeout 120 wrangler secret put STATUS_TOKEN --name "$WORKER" >/dev/null 2>&1 \
+    || die "wrangler secret put failed (does the worker exist yet?) -- re-run: bin/s3-admin-prep --only cloudflare,roadmap,push"
+  ok "STATUS_TOKEN secret set on $WORKER"
+  local code; code=$(curl -s -o /dev/null -w '%{http_code}' "https://$WIKI_HOST/" || true)
+  [[ $code == 200 ]] && ok "https://$WIKI_HOST/ answers 200" || warn "https://$WIKI_HOST/ answered '$code' (the domain can take a few minutes)"
+}
+
+# ================================================================ 5. roadmap
+phase_roadmap() {
+  hdr "5/6  Tick the finished s3-stand-up steps in roadmap.yaml"
+  # Judge each step by the system's state, not by what this run did, so
+  # `--only roadmap` after an earlier partial run still ticks the right ones.
+  DONE_STEPS=()
+  local d m=1
+  for d in "$S3_HOME" "$S3_RUN"; do
+    [[ -f $d/.nwn-volume-id && $(head -n1 "$d/.nwn-volume-id") == "$(readlink -f "$d")" ]] || m=0
+  done
+  ((m)) && DONE_STEPS+=(0)
+  [[ -n $(ls -A "$S3_HOME/hak" 2>/dev/null) && -f $S3_RUN/settings.tml && -d $S3_RUN/anvil/Plugins && ! -L $S3_RUN/anvil ]] \
+    && DONE_STEPS+=(1)
+  [[ -L $S3_HOME/database/meritdb.sqlite3 && -L $S3_HOME/database/admindb.sqlite3 \
+     && -f ~/.config/nwn-season/$S3_INST.env ]] && DONE_STEPS+=(2)
+  grep -q '"kv_namespaces"' "$S3/wrangler.jsonc" \
+    && [[ $(curl -s -o /dev/null -w '%{http_code}' "https://$WIKI_HOST/" || true) == 200 ]] && DONE_STEPS+=(3)
+  ! compgen -G "$HOME/.local/share/applications/nwn-homers-lotr-s1-*.desktop" >/dev/null \
+    && [[ ! -f ~/.config/nwn-season/nwn_homers_lotr_s1.env ]] && DONE_STEPS+=(4)
+  ((${#DONE_STEPS[@]})) || { skip "no stand-up step is finished yet"; return; }
+  echo "  finished: step(s) $(for i in "${DONE_STEPS[@]}"; do printf '%d ' $((i + 1)); done)"
+  cd "$DEV"
+  local patch; patch=$(mktemp --suffix=.json)
+  python3 - "$patch" "${DONE_STEPS[@]}" <<'PY'
+import json, sys, yaml
+out, done = sys.argv[1], {int(i) for i in sys.argv[2:]}
+idea = next(i for i in yaml.safe_load(open("roadmap.yaml"))["ideas"] if i.get("id") == "s3-stand-up")
+steps = idea["manual_steps"]
+for i in done:
+    steps[i]["status"] = "done"
+json.dump({"s3-stand-up": {"manual_steps": steps}}, open(out, "w"))
+PY
+  python3 bin/roadmap-apply-patch.py "$patch" >/dev/null
+  rm -f "$patch"
+  python3 bin/roadmap-lint.py >/dev/null || die "roadmap-lint failed after the patch -- check roadmap.yaml"
+  python3 bin/gen-roadmap.py >/dev/null
+  if [[ -n $(git status --porcelain -- roadmap.yaml docs.manual/Roadmap.html) ]]; then
+    git add roadmap.yaml docs.manual/Roadmap.html
+    git commit -q -m "roadmap: s3-stand-up - steps done by bin/s3-admin-prep
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" -- roadmap.yaml docs.manual/Roadmap.html
+    ok "committed the ticked steps"
+  else
+    skip "nothing changed"
+  fi
+}
+
+# ================================================================ 6. push
+phase_push() {
+  hdr "6/6  Push"
+  local r ahead
+  for r in "$DEV" "$MGR" "$S3"; do
+    ahead=$(git -C "$r" log --oneline origin/main..main 2>/dev/null | wc -l)
+    if ((ahead == 0)); then skip "$(basename "$r"): up to date"; continue; fi
+    git -C "$r" log --oneline origin/main..main | sed 's/^/    /'
+    ask "Push $(basename "$r") main ($ahead commit(s))?" || { skip "not pushed"; continue; }
+    git -C "$r" push -q origin main && ok "pushed $(basename "$r")"
+  done
+}
+
+for p in "${ALL_PHASES[@]}"; do want "$p" && "phase_$p"; done
+
+hdr "Done"
+cd "$DEV"
+if [[ -n $(git status --porcelain) ]]; then
+  warn "dev tree is NOT clean -- autopilot will refuse to start until it is"
+else
+  ok "dev tree clean"
+fi
+cat <<EOF
+
+  Next: /autopilot epic:season3-launch
+
+  Left for later (run with Claude when autopilot is done):
+    s3-promote  -> enable S3's units then (bin/season-units.sh --enable in _s3)
+                   and rebuild the Dungeon Solitaire plugin from the promoted code;
+                   the plugin copied today is Season 2's build.
+    s2-hall-of-fame-refresh, s3-go-live, s2-final-freeze
+EOF
