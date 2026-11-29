@@ -2139,6 +2139,15 @@ Every season-scoped value in this repo derives from one block at the bottom of
 Edit the block, re-run both, repack. Both gates run on every repack, so a tree
 that has drifted from its season block cannot be packed.
 
+Before a go-live, run **`bin/season-golive-check ~/GIT/nwn_homers_lotr_s<N>`**
+from this repo. It is read-only (it writes nothing and never starts a unit or a
+container) and prints PASS/FAIL for what the cutover needs in place outside the
+tree: data dirs and volume markers, the shared DB symlinks, haks/TLK/override and
+the installed module, the run dir's `settings.tml` and `anvil/`, the instance's
+units and slice, port neighbours (season 1 shares season 3's ports), a single
+`live` repo, `SEASON_WIKI_URL` vs `SEASON_ROLE`, and a wiki newer than the last
+promotion. See the guide's §7.
+
 The profile split exists because dev and production share one source tree. "Turn
 the cheat chest off before go-live" used to be a hand edit to
 `don_cheat_inc.nss`; with a dev realm promoting into production on every release,

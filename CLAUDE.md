@@ -272,7 +272,9 @@ nothing on an idle box — there is no reason to shave them.
 
 **`bin/prod-busy` is the "are players on?" gate.** It reuses
 `bin/push-online-status.py`'s own session parser, so there is exactly one definition
-of "online" here. Exit `0` = busy, `1` = clear, `2` = unknown — and **unknown counts
+of "online" here. It counts every `live` realm plus any `archive`/`test` realm whose
+container is running (an archived season keeps serving players after a cutover),
+never the dev realm. Exit `0` = busy, `1` = clear, `2` = unknown — and **unknown counts
 as busy by default**, because treating an unreadable log as "empty" is how you run a
 wiki refresh into a full server. `lowprio --gate CMD` refuses to start heavy work
 while anyone is playing.

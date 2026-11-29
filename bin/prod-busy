@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Are there players on a live realm right now?
+"""Are there players on a production realm right now?
 
 The gate for heavy local jobs. A module repack, a wiki refresh and above all an
 NWSync rehash (88,693 resrefs / 4.15 GiB) all hammer the one spinning disk this
 box has, and no amount of ionice makes that invisible to someone playing. So the
 rule is simply: don't run them while players are on.
 
-    bin/prod-busy            # exit 0 if a live realm has players, 1 if empty
+    bin/prod-busy            # exit 0 if a season realm has players, 1 if empty
     bin/prod-busy --who      # ...and print who
     bin/prod-busy --quiet    # exit status only
 
 Exit codes are chosen so `bin/prod-busy && echo defer` reads naturally:
 
-    0  busy   -- at least one player is online on a live realm
+    0  busy   -- at least one player is online on a counted realm
     1  clear  -- nobody online
     2  unknown -- could not tell (no live realm configured, logs unreadable)
 
@@ -28,16 +28,35 @@ Callers should treat 2 as busy unless a human said otherwise -- which is what
 
 ## Which realm counts
 
-Every repo whose server.env says SEASON_ROLE=live, found by scanning sibling
-season repos in ~/GIT. The dev realm is deliberately NOT counted: per the
-scheduling policy it rides with the build tooling, and the admin testing on it
-is the person running the build.
+Every sibling season repo in ~/GIT whose realm real players can be on:
+
+    SEASON_ROLE=live              always counted, running or not -- a live
+                                  realm that is down mid-restart still has
+                                  players about to come back.
+    SEASON_ROLE=archive | test    counted while its server container is
+                                  RUNNING. An archived season keeps serving
+                                  (season 2 stays up after season 3 goes live)
+                                  and an early-access realm has testers; a
+                                  stopped one (the season 1 archive today) has
+                                  nobody on it, and its last log may end in an
+                                  unclosed session that would read as "busy"
+                                  forever.
+
+Whether a container is running is asked of podman (`container exists` +
+`inspect`, both read-only). If podman itself cannot answer, the realm is
+counted anyway -- the same "unknown is not clear" rule as below.
+
+The dev realm is deliberately NOT counted: per the scheduling policy it rides
+with the build tooling, and the admin testing on it is the person running the
+build.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -83,19 +102,69 @@ def _load_env(repo: Path) -> dict:
     return out
 
 
-def live_realms() -> list[tuple[str, Path]]:
-    """(name, run_dir) for every sibling repo with SEASON_ROLE=live."""
+# Roles whose realm counts only while its server is up (see module docstring).
+_RUNNING_ONLY_ROLES = ("archive", "test")
+
+
+def container_running(name: str) -> bool | None:
+    """True/False from podman; None when podman cannot say.
+
+    Read-only: `podman container exists` and `podman container inspect` never
+    start, stop or create anything.
+    """
+    if not name:
+        return None
+    podman = shutil.which("podman")
+    if podman is None:
+        return None
+    try:
+        ex = subprocess.run([podman, "container", "exists", name],
+                            capture_output=True, timeout=20)
+        if ex.returncode == 1:          # 1 = no such container: not running
+            return False
+        if ex.returncode != 0:          # 125 = podman error: cannot tell
+            return None
+        out = subprocess.run(
+            [podman, "container", "inspect", "--format", "{{.State.Running}}", name],
+            capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    return out.stdout.strip().lower() == "true"
+
+
+def counted_realms() -> list[tuple[str, Path]]:
+    """(name, run_dir) for every sibling repo whose players this gate protects.
+
+    Live realms always; archive/test realms only while their container is
+    running (or podman cannot tell). Never the dev realm.
+    """
     found = []
     for repo in sorted(GIT_ROOT.glob("nwn_homers_lotr*")):
         if not (repo / "server.env").is_file():
             continue
         cfg = _load_env(repo)
-        if cfg.get("SEASON_ROLE", "").strip() != "live":
+        role = cfg.get("SEASON_ROLE", "").strip()
+        if role == "live":
+            pass
+        elif role in _RUNNING_ONLY_ROLES:
+            if container_running(cfg.get("NWN_CONTAINER_NAME", "").strip()) is False:
+                continue
+        else:
             continue
         run_dir = Path(cfg.get("NWN_RUN_DIR", "")).expanduser()
         if run_dir.is_dir():
-            found.append((cfg.get("NWN_MODULE") or repo.name, run_dir))
+            found.append((f"{cfg.get('NWN_MODULE') or repo.name} [{role}]", run_dir))
     return found
+
+
+def live_configured() -> bool:
+    """Whether any sibling repo claims SEASON_ROLE=live at all."""
+    return any(
+        _load_env(repo).get("SEASON_ROLE", "").strip() == "live"
+        for repo in GIT_ROOT.glob("nwn_homers_lotr*")
+        if (repo / "server.env").is_file())
 
 
 def players_on(run_dir: Path) -> list[str]:
@@ -117,8 +186,10 @@ def main() -> int:
         if not args.quiet:
             print(f"[prod-busy] {msg}")
 
-    realms = live_realms()
-    if not realms:
+    realms = counted_realms()
+    if not realms or not live_configured():
+        # No live realm at all is a misconfiguration (or a cutover half-done),
+        # not an empty box -- report unknown even if an archive is counted.
         say("no realm with SEASON_ROLE=live found; cannot tell")
         return 0 if args.assume == "busy" else 1
 
@@ -147,7 +218,7 @@ def main() -> int:
         say(f"UNKNOWN -- assuming {args.assume}")
         return 0 if args.assume == "busy" else 1
 
-    say("clear -- no players on any live realm")
+    say("clear -- no players on " + ", ".join(n for n, _ in realms))
     return 1
 
 

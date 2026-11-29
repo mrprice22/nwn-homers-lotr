@@ -398,9 +398,10 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    python3 bin/season-profile.py --apply   # role=test: cheats ON, wipe notice ON
    ```
    `season-profile.py` is what turns the early-access wipe notice **on** — the
-   text is already in `servershout4.nss` behind `SP_WIPE_NOTICE`. Update the text
-   for this season's dates and ports; it is a player announcement and no script
-   writes those. Then repack and deploy.
+   text is already in `servershout4.nss` behind `SP_WIPE_NOTICE`. The text is
+   **season-agnostic** (no season number, date or port — it points players at the
+   Discord Announcements channel for the go-live date), so nothing needs
+   re-texting; announce the date on Discord instead. Then repack and deploy.
 
    **Then the outgoing season's in-game notice** — repurpose its `recent_updates`
    board (prereq item 9 explains why the old two-sign design was retired):
@@ -423,13 +424,25 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    `nwserver` reads **haks, the TLK, and `override/`** from, so a brand-new one
    means no CEP and no `cep.tlk` and the module cannot load. `bin/serve` only
    `mkdir -p`s the *run* dir; nothing bootstraps the rest. Copy it from the
-   outgoing season:
+   outgoing **live** season — read its dirs from its own `server.env` rather than
+   typing them, so the snippet never silently seeds from a retired season (it
+   used to hard-code season 1's paths, which stopped being the outgoing season at
+   the S2 -> S3 cutover). Parse, never source: a season's `server.env` is not a
+   script you want executed here.
    ```bash
-   S1="$HOME/.local/share/Neverwinter Nights"          # outgoing season's home
-   S2="$HOME/.local/share/Neverwinter Nights S<N+1>"
-   mkdir -p "$S2"/{modules,servervault,dmvault,localvault,nwsync,portraits,ambient,music,movies,development}
-   cp -a "$S1"/{hak,tlk,override} "$S2"/               # ~8 GB; reflinks on btrfs/xfs, so instant
-   cp -a "$S1"/{nwn.ini,nwnplayer.ini,settings.tml} "$S2"/
+   # the one repo with SEASON_ROLE=live is the outgoing season
+   OUT=$(grep -l '^SEASON_ROLE=live' ~/GIT/nwn_homers_lotr*/server.env | xargs -r dirname)
+   [[ $(wc -w <<<"$OUT") == 1 ]] || echo "STOP: expected exactly one live repo, got: $OUT"
+   envval() { sed -n "s/^$2=\"\{0,1\}\([^\"#]*\)\"\{0,1\}.*/\1/p" "$1/server.env" \
+                | tail -1 | sed "s|\\\$HOME|$HOME|; s/[[:space:]]*$//"; }
+   H_OUT=$(envval "$OUT" NWN_HOME_DIR)                 # outgoing season's home
+   R_OUT=$(envval "$OUT" NWN_RUN_DIR)                  # outgoing season's run dir
+   H_NEW=$(envval ~/GIT/nwn_homers_lotr_s<N+1> NWN_HOME_DIR)
+   R_NEW=$(envval ~/GIT/nwn_homers_lotr_s<N+1> NWN_RUN_DIR)
+   echo "seeding $H_NEW from $H_OUT"; ls -d "$H_OUT"/hak "$R_OUT"/settings.tml   # STOP if either is missing
+   mkdir -p "$H_NEW"/{modules,servervault,dmvault,localvault,nwsync,portraits,ambient,music,movies,development}
+   cp -a "$H_OUT"/{hak,tlk,override} "$H_NEW"/         # ~8 GB; reflinks on btrfs/xfs, so instant
+   cp -a "$H_OUT"/{nwn.ini,nwnplayer.ini,settings.tml} "$H_NEW"/
    ```
    Then the run dir, and **`settings.tml` must exist there before the first
    boot**: `bin/serve` mounts it `-v "$NWN_RUN_DIR/settings.tml:…:ro"`, and podman
@@ -437,13 +450,16 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    after which `nwserver` cannot write its settings and the serve-time patch
    (sticky modes, max HP, `max-ability-bonus`) silently never applies.
    ```bash
-   R1="$HOME/.local/state/nwnxee-homer"; R2="$HOME/.local/state/nwnxee-homer-s<N+1>"
-   mkdir -p "$R2" && cp -a "$R1/settings.tml" "$R2/settings.tml"
-   mkdir -p "$R2"/anvil/{PluginData,Plugins}      # REAL dir — see below
+   # same shell as above: R_OUT / R_NEW come from the two server.env files
+   mkdir -p "$R_NEW" && cp -a "$R_OUT/settings.tml" "$R_NEW/settings.tml"
+   mkdir -p "$R_NEW"/anvil/{PluginData,Plugins}   # REAL dir — see below
    for l in database servervault tlk hak override modules portraits nwsync development; do
-     [[ -L $R1/$l ]] && ln -sfn "$(readlink "$R1/$l")" "$R2/$l"
+     [[ -L $R_OUT/$l ]] && ln -sfn "$(readlink "$R_OUT/$l")" "$R_NEW/$l"
    done
    ```
+   `bin/season-golive-check ~/GIT/nwn_homers_lotr_s<N+1>` (read-only) confirms
+   the result: dirs, volume markers, shared symlinks, `hak/` `tlk/` `override/`,
+   `settings.tml` as a file and `anvil/` as a real dir.
    Those run-dir entries are symlinks to the *container-internal* `/nwn/home/…`
    paths — they dangle on the host by design (§7 step 3 warns against deleting
    through them).
@@ -845,6 +861,17 @@ script.
 
 What is left is a role flip, a domain move, and the notices.
 
+**Preflight: `bin/season-golive-check ~/GIT/nwn_homers_lotr_s<N+1>`** — run it
+from the dev repo before the window and again after step 5. It is read-only (no
+writes, no unit or container starts) and prints PASS/FAIL per check: data dirs and
+volume markers, the shared `meritdb`/`admindb` symlinks, `hak/` `tlk/` `override/`
+and the installed module, `settings.tml` / `anvil/` in the run dir, the instance's
+units and that its slice matches its role, that no other realm sharing its port
+(season 1 shares 5121 / 8000 with season 3) is enabled or running, that only one
+repo says `live`, that `SEASON_WIKI_URL` matches `SEASON_ROLE`, and that
+`docs/index.html` is newer than the last promotion. Exit 0 only when nothing
+failed.
+
 1. **Snapshot season N's `bestiarydb`** to a safe path before anything else — the
    returning-player reward (§9) reads it. Snapshot character XP from the season-N
    servervault too if the XP-bank tier is in play.
@@ -939,9 +966,8 @@ What is left is a role flip, a domain move, and the notices.
      no longer updated or maintained. The current season is live on port
      &lt;slot B&gt;."* Edit `LocName` + `Description`, StrRef-free.
    - **Season N+1's login script** — the cyan block in `servershout4.nss` is
-     already switched off by `SP_WIPE_NOTICE`, so nothing is required. If the
-     text mentions dates or ports that are now wrong, fix it anyway: it will be
-     switched back on for the *next* early-access realm.
+     already switched off by `SP_WIPE_NOTICE`, and its text is season-agnostic
+     (no number, date or port), so nothing is required.
 
 7. **Cloudflare: move the apex.** A hostname attaches to exactly one Worker, so
    this is *remove then add*, not a re-assign: remove the `homerslotr.com` custom
@@ -1136,7 +1162,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] `NWN_PLAYERPASSWORD="volatile"` + **`NWNSYNC_PUBLIC_URL` fixed for the new port** in `server.env.local` — `cp -a` brought dev's, which advertises dev's nginx
 - [ ] `season-brand.py --apply` **and** `season-profile.py --apply`; repack; deploy — in the new season repo
 - [ ] Landing page checked: the root `index.html` "Direct connect" string (**it appears twice**) and its wiki link show the *new* season's port and host — a spot-check that the gate ran, not a hand-edit
-- [ ] Early-access wipe notice text updated for this season's dates/ports (it is switched on by `SP_WIPE_NOTICE`, not by editing it in)
+- [ ] Early-access wipe notice: nothing to re-text (season-agnostic since S3); go-live date announced on Discord. It is switched on by `SP_WIPE_NOTICE`, not by editing it in
 - [ ] Outgoing season's `recent_updates` board repurposed as the next-season notice (StrRef-free; `Conversation`/`OnUsed` cleared); `_s<N>` repacked + deployed
 - [ ] New season's home dir seeded: `hak/`, `tlk/`, `override/`, `nwn.ini`, `settings.tml` (§5.5a) — an empty home dir has no CEP and the module will not load
 - [ ] New season's run dir seeded with `settings.tml` **before first boot** (§5.5a) — a missing bind-mount source becomes a directory
@@ -1150,6 +1176,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] Wipe warning announced to testers; `season-profile.py --check` shows the merit shop closed off-production (§7b)
 
 **Phase 2 — go live**
+- [ ] `bin/season-golive-check ~/GIT/nwn_homers_lotr_s<N+1>` passes (re-run after the role flip)
 - [ ] `bestiarydb` (+ XP) snapshot taken
 - [ ] Final season-N wiki republish
 - [ ] Season N+1's vault (`servervault`/`dmvault`/`localvault`) + all `*.sqlite3` except merit **and admin** + run-dir `logs*`/`activity-sessions.json`/`currentgame.*` cleared

@@ -1667,8 +1667,10 @@ def server_tz() -> str:
 # confident wrong answer.
 
 
-# Colours match bin/watch-all-servers' ANSI palette (cyan / yellow / green).
-_REALM_COLORS = {"DEV": "#56d4dd", "S1": "#d29922", "S2": "#3fb950"}
+# Colours match bin/watch-all-servers' ANSI palette (cyan / yellow / green /
+# magenta). S3's pink is deliberately none of the _EXTRA_COLORS below, so a
+# later season falling through to the spares can never share it.
+_REALM_COLORS = {"DEV": "#56d4dd", "S1": "#d29922", "S2": "#3fb950", "S3": "#f778ba"}
 _EXTRA_COLORS = ["#d2a8ff", "#79c0ff", "#ff7b72"]
 
 

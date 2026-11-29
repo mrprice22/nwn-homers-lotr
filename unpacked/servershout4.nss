@@ -1,4 +1,4 @@
-// Login notices. The season-2 early-access warning is coloured with the
+// Login notices. The early-access wipe warning is coloured with the
 // module's cyan token so it reads as a different KIND of message from the
 // standing Discord/wiki reminders next to it.
 //
@@ -38,12 +38,16 @@ FloatingTextStringOnCreature("View the Wiki at dev.homerslotr.com", oPC);
 // dev and production share this file: a hand deletion in production would be
 // restored by dev's copy at the next promotion.
 //
-// The TEXT is still hand-written - dates and ports change every season, and a
-// generated script has no business authoring a player announcement. Only
-// whether it appears is derived.
+// The TEXT is deliberately season-agnostic: no season number, no go-live
+// date, no port. It used to name all three ("SEASON 2 TEST REALM ... August
+// 5th, 2026 ... port 5121"), which went stale the moment that season launched
+// and would have greeted the NEXT early-access realm with the wrong season,
+// a past date and another realm's port. Dates are announced on Discord;
+// nothing here needs re-texting at a cutover. Only whether it appears is
+// derived (SP_WIPE_NOTICE).
 if (SP_WIPE_NOTICE)
 {
-    FloatingTextStringOnCreature(ColorString("*** SEASON 2 TEST REALM *** Everything you do here - characters, levels, gear, gold, banks, bestiary, boss kills, teleport slots - WILL BE WIPED when Season 2 goes live on the evening of August 5th, 2026. Season 1 stays online on port 5121.", COLOR_LIGHT_BLUE), oPC);
+    FloatingTextStringOnCreature(ColorString("*** EARLY ACCESS REALM *** Everything you do here - characters, levels, gear, gold, banks, bestiary, boss kills, teleport slots - WILL BE WIPED when this season goes live. The go-live date is posted in the Discord Announcements channel. The previous season stays online on its own server.", COLOR_LIGHT_BLUE), oPC);
     FloatingTextStringOnCreature(ColorString("Merit you earn in early access DOES still count. But do NOT redeem merit for the 2x gold/XP boosts or for tournament gear until after go-live - you would pay the merit and lose the reward in the wipe. Teleport unlocks, graffiti, the wallet, Become a DM and player homes are safe to redeem any time.", COLOR_LIGHT_BLUE), oPC);
 }
 

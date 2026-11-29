@@ -108,8 +108,9 @@ env_get() {  # $1=file $2=key
 
 TAGS=(); LABELS=(); CONTAINERS=(); COLORS=(); HOMEDIRS=(); RUNDIRS=()
 
-# Spare colours for any realm beyond the three we know: magenta, blue, red.
-EXTRA_COLORS=(35 34 31)
+# Spare colours for any realm beyond the four we know: blue, red. (Magenta
+# was the first spare until it became S3's own colour.)
+EXTRA_COLORS=(34 31)
 extra_i=0
 
 for repo in "$GIT_ROOT"/nwn_homers_lotr*; do
@@ -130,6 +131,7 @@ for repo in "$GIT_ROOT"/nwn_homers_lotr*; do
     case "$tag" in
       S1) color=33 ;;                                  # yellow
       S2) color=32 ;;                                  # green
+      S3) color=35 ;;                                  # magenta (roadmap editor: #f778ba)
       *)  color=${EXTRA_COLORS[$((extra_i % ${#EXTRA_COLORS[@]}))]}; ((extra_i++)) ;;
     esac
   fi

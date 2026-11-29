@@ -1,0 +1,370 @@
+#!/usr/bin/env bash
+# season-golive-check -- READ-ONLY preflight for taking a season realm live.
+#
+#   bin/season-golive-check ~/GIT/nwn_homers_lotr_s3
+#   bin/season-golive-check                       # defaults to this repo
+#
+# Prints one PASS / FAIL / SKIP line per check and exits 0 only when nothing
+# FAILed (SKIP = does not apply to this realm's role). Run it before the
+# go-live window (season-cutover-guide.md section 7) and again right after the
+# role flip; every FAIL names the step that fixes it.
+#
+# WHAT IT NEVER DOES
+# ------------------
+# It writes nothing, anywhere: no file, no git index, no unit, no database.
+# It never starts, stops, enables or reloads a unit, and never runs a
+# container. The only commands it calls are read-only probes:
+#   systemctl --user show / is-enabled / is-active
+#   podman container exists / inspect
+#   git log / for-each-ref / rev-parse     (never `git status`: it refreshes the index)
+#   findmnt --fstab                        (via season-volumes.sh)
+# That is what makes it safe to point at a season repo, which nothing in the
+# dev repo may otherwise touch.
+#
+# server.env is PARSED, never sourced -- same rule as bin/watch-all-servers and
+# bin/prod-busy -- so a stray line in a season's env cannot execute here. Only
+# the keys listed in ENV_KEYS are read; server.env.local is consulted for the
+# same keys (it may override a path) and nothing else is read from it, so the
+# player password it holds is never loaded.
+set -uo pipefail
+
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=bin/season-volumes.sh
+. "$HERE/season-volumes.sh"
+
+TARGET=${1:-$(cd "$HERE/.." && pwd)}
+case "$TARGET" in
+  -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+esac
+TARGET=$(cd "$TARGET" 2>/dev/null && pwd) || { echo "error: no such repo: ${1:-}" >&2; exit 2; }
+INST=$(basename "$TARGET")
+GIT_ROOT=$(dirname "$TARGET")
+UNIT_DIR="$HOME/.config/systemd/user"
+APEX="homerslotr.com"
+
+FAILS=0
+pass() { printf 'PASS  %s\n' "$*"; }
+fail() { printf 'FAIL  %s\n' "$*"; FAILS=$((FAILS + 1)); }
+skip() { printf 'SKIP  %s\n' "$*"; }
+info() { printf '      %s\n' "$*"; }
+
+# ------------------------------------------------------------------ env parse --
+ENV_KEYS="SEASON_NUM SEASON_ROLE SEASON_WIKI_URL NWN_HOME_DIR NWN_RUN_DIR
+          NWN_CONTAINER_NAME NWN_MODULE NWN_PORT NWNSYNC_PORT NWN_SHARED_DIR"
+
+# env_read <repo> -> "KEY<TAB>VALUE" lines. Same value grammar as
+# season-brand.py's load_env (quoted value ends at its quote; unquoted value
+# ends at " #"); last assignment wins; $HOME / ${HOME} expanded and nothing else.
+env_read() {
+  # shellcheck disable=SC2086  # word-splitting ENV_KEYS into argv is the point
+  python3 - "$1" $ENV_KEYS <<'PY'
+import os, re, sys
+from pathlib import Path
+repo, keys = Path(sys.argv[1]), set(sys.argv[2:])
+env = {}
+for name in ("server.env", "server.env.local"):
+    p = repo / name
+    try:
+        text = p.read_text(encoding="utf-8")
+    except OSError:
+        continue
+    for line in text.splitlines():
+        m = re.match(r"\s*(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=\s*(.*)$", line)
+        if not m or m.group(1) not in keys:
+            continue
+        rest = m.group(2)
+        q = rest[:1]
+        if q in ('"', "'"):
+            end = rest.find(q, 1)
+            val = rest[1:end] if end > 0 else rest[1:]
+        else:
+            val = re.split(r"\s+#", rest, maxsplit=1)[0].strip()
+        home = str(Path.home())
+        env[m.group(1)] = val.replace("${HOME}", home).replace("$HOME", home)
+for k, v in env.items():
+    if "\t" not in v and "\n" not in v:
+        print(f"{k}\t{v}")
+PY
+}
+
+declare -A E=()
+if [[ ! -f $TARGET/server.env ]]; then
+  echo "error: $TARGET has no server.env -- not a realm repo" >&2
+  exit 2
+fi
+while IFS=$'\t' read -r k v; do E[$k]=$v; done < <(env_read "$TARGET")
+
+NUM=${E[SEASON_NUM]:-}
+ROLE=${E[SEASON_ROLE]:-}
+HOME_DIR=${E[NWN_HOME_DIR]:-}
+RUN_DIR=${E[NWN_RUN_DIR]:-}
+CONTAINER=${E[NWN_CONTAINER_NAME]:-}
+PORT=${E[NWN_PORT]:-}
+SYNC_PORT=${E[NWNSYNC_PORT]:-}
+SHARED_DIR=${E[NWN_SHARED_DIR]:-$HOME/.local/share/nwn-shared}
+SERVER_UNIT="nwn-season-server@$INST.service"
+
+echo "season-golive-check: $TARGET"
+echo "  instance=$INST season=${NUM:-?} role=${ROLE:-?} port=${PORT:-?} nwsync=${SYNC_PORT:-?} container=${CONTAINER:-?}"
+echo
+
+# ---------------------------------------------------------------- 1. season --
+case "$ROLE" in
+  live|test|dev|archive)
+    if [[ $NUM =~ ^[0-9]+$ ]]; then pass "season block: SEASON_NUM=$NUM SEASON_ROLE=$ROLE"
+    else fail "season block: SEASON_NUM='$NUM' is not a number"; fi ;;
+  *) fail "season block: SEASON_ROLE='$ROLE' is not live|test|dev|archive" ;;
+esac
+
+# SEASON_WIKI_URL must match the role, by the convention season-brand.py
+# documents: live -> the apex, test/archive -> season<N>., dev -> dev.
+wiki=${E[SEASON_WIKI_URL]:-}
+[[ -n $wiki && $wiki != */ ]] && wiki="$wiki/"
+case "$ROLE" in
+  live)         want_wiki="https://$APEX/" ;;
+  test|archive) want_wiki="https://season$NUM.$APEX/" ;;
+  dev)          want_wiki="https://dev.$APEX/" ;;
+  *)            want_wiki="" ;;
+esac
+if [[ -n $want_wiki && $wiki == "$want_wiki" ]]; then
+  pass "SEASON_WIKI_URL matches role $ROLE ($wiki)"
+else
+  fail "SEASON_WIKI_URL is '${wiki:-unset}', role $ROLE wants '${want_wiki:-?}' (edit server.env, then season-brand.py --apply)"
+fi
+
+# Only one repo may be live. Checked from the target's side: a live target
+# fails while the outgoing season still says live (flip it to archive too).
+others_live=()
+for repo in "$GIT_ROOT"/nwn_homers_lotr*; do
+  [[ -f $repo/server.env && $(cd "$repo" && pwd) != "$TARGET" ]] || continue
+  r=$(env_read "$repo" | awk -F'\t' '$1=="SEASON_ROLE"{print $2}')
+  [[ $r == live ]] && others_live+=("$(basename "$repo")")
+done
+if [[ $ROLE != live ]]; then
+  skip "single live realm: target is role $ROLE (currently live: ${others_live[*]:-none})"
+elif (( ${#others_live[@]} )); then
+  fail "single live realm: ${others_live[*]} also says SEASON_ROLE=live (flip it to archive)"
+else
+  pass "single live realm: no other repo claims SEASON_ROLE=live"
+fi
+
+# ------------------------------------------------------------ 2. data dirs --
+for pair in "home dir:$HOME_DIR" "run dir:$RUN_DIR"; do
+  label=${pair%%:*} dir=${pair#*:}
+  if [[ -n $dir && -d $dir ]]; then pass "$label exists ($dir)"
+  else fail "$label missing (${dir:-NWN_* unset}) -- seed it, season-cutover-guide.md 5a"; fi
+done
+
+# Volume markers: season-volumes.sh's own non-fatal probe, so this can never
+# disagree with the refusal bin/serve applies at start. 'n/a' = the path is not
+# an fstab mountpoint (e.g. an HDD-hosted archive), which serve accepts too.
+for pair in "home dir:$HOME_DIR" "run dir:$RUN_DIR" "shared DB dir:$SHARED_DIR"; do
+  label=${pair%%:*} dir=${pair#*:}
+  [[ -n $dir && -d $dir ]] || { fail "volume marker ($label): directory missing"; continue; }
+  st=$(season_volumes_status "$dir" | cut -f1)
+  case "$st" in
+    ok)  pass "volume marker ($label): $NWN_VOLUME_MARKER names this realm" ;;
+    n/a) pass "volume marker ($label): not an fstab mountpoint, no marker required" ;;
+    *)   fail "volume marker ($label): $st -- the bind mount is absent or wired to another realm (CLAUDE.md 'Game data on the SSD')" ;;
+  esac
+done
+
+# The shared campaign DBs: absolute symlinks into the shared dir.
+shared_real=$(readlink -f "$SHARED_DIR" 2>/dev/null || echo "$SHARED_DIR")
+for db in meritdb admindb; do
+  link="$HOME_DIR/database/$db.sqlite3"
+  if [[ ! -L $link ]]; then
+    fail "database/$db.sqlite3 is not a symlink -- the realm would get its own empty $db"
+    continue
+  fi
+  tgt=$(readlink "$link")
+  real=$(readlink -f "$link" 2>/dev/null || true)
+  if [[ $tgt != /* ]]; then
+    fail "database/$db.sqlite3 -> $tgt is relative (must be absolute so it resolves inside the container)"
+  elif [[ $real != "$shared_real"/* ]]; then
+    fail "database/$db.sqlite3 -> $tgt does not point into $SHARED_DIR"
+  elif [[ ! -f $real ]]; then
+    fail "database/$db.sqlite3 -> $tgt dangles"
+  else
+    pass "database/$db.sqlite3 -> $tgt"
+  fi
+done
+
+for d in hak tlk override; do
+  if [[ -d $HOME_DIR/$d ]] && [[ -n $(ls -A "$HOME_DIR/$d" 2>/dev/null) ]]; then
+    pass "$d/ present ($(ls -A "$HOME_DIR/$d" | wc -l) entries)"
+  else
+    fail "$d/ missing or empty in the home dir -- copy it from the outgoing season (guide 5a)"
+  fi
+done
+
+mod="$HOME_DIR/modules/${E[NWN_MODULE]:-?}.mod"
+if [[ -f $mod ]]; then pass "module installed: modules/$(basename "$mod")"
+else fail "module not installed: $mod (repack the season so nwserver can load it)"; fi
+
+if [[ -f $RUN_DIR/settings.tml && ! -L $RUN_DIR/settings.tml ]]; then
+  pass "run dir settings.tml is a file"
+elif [[ -d $RUN_DIR/settings.tml ]]; then
+  fail "run dir settings.tml is a DIRECTORY (podman made it) -- remove it and copy the outgoing season's file"
+else
+  fail "run dir settings.tml missing -- copy it before first boot (guide 5a)"
+fi
+
+if [[ -L $RUN_DIR/anvil ]]; then
+  fail "run dir anvil is a symlink -- reboot-on-empty cannot arm (bin/season-anvil-fix)"
+elif [[ -d $RUN_DIR/anvil ]]; then
+  pass "run dir anvil/ is a real directory"
+else
+  fail "run dir anvil/ missing -- mkdir -p anvil/{PluginData,Plugins} (guide 5a)"
+fi
+
+# --------------------------------------------------------------- 3. units --
+unit_prop() { systemctl --user show "$1" -p "$2" --value 2>/dev/null; }
+
+if [[ -e $UNIT_DIR/nwn-season-server@.service ]]; then
+  pass "unit template nwn-season-server@.service installed"
+else
+  fail "unit template nwn-season-server@.service missing or dangling (bin/season-units.sh --install)"
+fi
+missing=()
+for f in "nwn-season-server@$INST.service.d/priority.conf" \
+         "nwn-season-server@$INST.service.d/mounts.conf" \
+         "nwn-season-empty-restart@$INST.path"; do
+  [[ -e $UNIT_DIR/$f ]] || missing+=("$f")
+done
+[[ -f $HOME/.config/nwn-season/$INST.env ]] || missing+=("$HOME/.config/nwn-season/$INST.env")
+if (( ${#missing[@]} )); then
+  fail "instance units incomplete, missing: ${missing[*]} (run bin/season-units.sh --install in the season repo)"
+else
+  load=$(unit_prop "$SERVER_UNIT" LoadState)
+  if [[ $load == loaded ]]; then
+    pass "instance units installed ($SERVER_UNIT: $(systemctl --user is-enabled "$SERVER_UNIT" 2>/dev/null || true), $(systemctl --user is-active "$SERVER_UNIT" 2>/dev/null || true))"
+  else
+    fail "instance units on disk but $SERVER_UNIT LoadState=${load:-?} (daemon-reload pending?)"
+  fi
+fi
+
+# The rendered priority drop-in must match the CURRENT role: a role flip
+# without re-running season-units.sh leaves a live season in nwndev.slice.
+case "$ROLE" in
+  live) want_slice=nwnlive.slice ;;
+  dev|test) want_slice=nwndev.slice ;;
+  *) want_slice=app.slice ;;
+esac
+slice=$(unit_prop "$SERVER_UNIT" Slice)
+if [[ $slice == "$want_slice" ]]; then
+  pass "server unit slice $slice matches role $ROLE"
+else
+  fail "server unit slice is '${slice:-?}', role $ROLE wants $want_slice (bin/season-units.sh --install after the role flip)"
+fi
+
+# mounts.conf must name the RESOLVED data paths (CLAUDE.md trap 1).
+rmf=$(unit_prop "$SERVER_UNIT" RequiresMountsFor)
+bad=()
+for dir in "$HOME_DIR" "$RUN_DIR"; do
+  real=$(readlink -f "$dir" 2>/dev/null || echo "$dir")
+  findmnt --fstab --mountpoint "$real" >/dev/null 2>&1 || continue
+  [[ $rmf == *"$real"* ]] || bad+=("$real")
+done
+if (( ${#bad[@]} )); then
+  fail "RequiresMountsFor does not name: ${bad[*]} (re-render mounts.conf: bin/season-units.sh --install)"
+else
+  pass "RequiresMountsFor covers the fstab-mounted data dirs"
+fi
+
+# A stale SHARED priority drop-in applies one realm's weights to every season.
+shared_prio="$UNIT_DIR/nwn-season-server@.service.d/priority.conf"
+if [[ -e $shared_prio ]]; then
+  fail "shared $shared_prio exists -- it overrides per-instance weights (bin/season-units.sh --install removes it)"
+elif [[ -L $shared_prio ]]; then
+  pass "no shared priority drop-in (a dangling legacy symlink remains, inert: $shared_prio)"
+else
+  pass "no shared priority drop-in on the @ template"
+fi
+
+# ------------------------------------------------------ 4. port neighbours --
+# Ports belong to environments, and a retired season can hold the same slot
+# (season 1 and season 3 both use 5121 / nwsync 8000). The neighbour must be
+# neither enabled nor running, or it races this realm for the port at boot.
+clash=0
+for repo in "$GIT_ROOT"/nwn_homers_lotr*; do
+  [[ -f $repo/server.env && $(cd "$repo" && pwd) != "$TARGET" ]] || continue
+  declare -A O=()
+  while IFS=$'\t' read -r k v; do O[$k]=$v; done < <(env_read "$repo")
+  on=$(basename "$repo")
+  shared=()
+  [[ -n $PORT && ${O[NWN_PORT]:-} == "$PORT" ]] && shared+=("port $PORT")
+  [[ -n $SYNC_PORT && ${O[NWNSYNC_PORT]:-} == "$SYNC_PORT" ]] && shared+=("nwsync $SYNC_PORT")
+  if (( ${#shared[@]} )); then
+    clash=1
+    live=()
+    while read -r u st; do
+      [[ $st == enabled* ]] && live+=("$u enabled")
+    done < <(systemctl --user list-unit-files "nwn-season-*@$on.*" --no-legend 2>/dev/null | awk '{print $1, $2}')
+    [[ $(systemctl --user is-active "nwn-season-server@$on.service" 2>/dev/null) == active ]] \
+      && live+=("nwn-season-server@$on.service active")
+    oc=${O[NWN_CONTAINER_NAME]:-}
+    # The pre-season unit (homers-lotr-server.service) ran this container.
+    legacy="$UNIT_DIR/homers-lotr-server.service"
+    if [[ -n $oc && -f $legacy ]] && grep -qE "(^|[[:space:]])$oc([[:space:]]|$)" "$legacy"; then
+      for q in is-enabled is-active; do
+        s=$(systemctl --user "$q" homers-lotr-server.service 2>/dev/null || true)
+        [[ $s == enabled || $s == active ]] && live+=("homers-lotr-server.service $s")
+      done
+    fi
+    if [[ -n $oc ]] && command -v podman >/dev/null 2>&1 && podman container exists "$oc" 2>/dev/null; then
+      [[ $(podman container inspect --format '{{.State.Running}}' "$oc" 2>/dev/null) == true ]] \
+        && live+=("container $oc running")
+    fi
+    if (( ${#live[@]} )); then
+      fail "$on shares ${shared[*]} and is still up: ${live[*]} (disable/stop it before go-live)"
+    else
+      pass "$on shares ${shared[*]} but has nothing enabled or running"
+    fi
+  fi
+  unset O
+done
+(( clash )) || pass "no other realm shares port ${PORT:-?} or nwsync ${SYNC_PORT:-?}"
+
+# ------------------------------------------------------------ 5. the wiki --
+# The promote anchor is the target's newest "Promote from dev @<sha>" commit
+# (bin/season-promote.sh writes it), falling back to the dev repo's newest
+# promote/s<N>/<date> tag -- the same order gen-release-notes.py reads them.
+if [[ $ROLE == dev ]]; then
+  skip "wiki newer than last promotion: the dev realm is never promoted"
+else
+  anchor="" anchor_at=0
+  c=$(git -C "$TARGET" log -1 --format='%ct %h' --grep='^Promote from dev @' 2>/dev/null || true)
+  if [[ -n $c ]]; then
+    anchor_at=${c%% *}; anchor="commit ${c#* }"
+  else
+    DEV_REPO="$GIT_ROOT/nwn_homers_lotr"
+    t=$(git -C "$DEV_REPO" for-each-ref --sort=-refname --count=1 --format='%(refname:short)' \
+          "refs/tags/promote/s$NUM/" 2>/dev/null || true)
+    if [[ $t =~ promote/s[0-9]+/([0-9]{4}-[0-9]{2}-[0-9]{2})-([0-9]{2})([0-9]{2})$ ]]; then
+      anchor_at=$(date -d "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]}" +%s 2>/dev/null || echo 0)
+      anchor="tag $t"
+    fi
+  fi
+  idx="$TARGET/docs/index.html"
+  if [[ ! -f $idx ]]; then
+    fail "docs/index.html missing -- run the season's full wiki regen (guide 7 step 5)"
+  elif [[ -z $anchor ]]; then
+    fail "no promotion found (no 'Promote from dev @' commit, no promote/s$NUM/ tag) -- promote first, then regen the wiki"
+  else
+    mt=$(stat -c %Y "$idx")
+    if (( mt > anchor_at )); then
+      pass "docs/index.html ($(date -d "@$mt" '+%F %R')) is newer than the last promotion ($anchor, $(date -d "@$anchor_at" '+%F %R'))"
+    else
+      fail "docs/index.html ($(date -d "@$mt" '+%F %R')) predates the last promotion ($anchor, $(date -d "@$anchor_at" '+%F %R')) -- regen the wiki"
+    fi
+  fi
+fi
+
+echo
+if (( FAILS )); then
+  echo "season-golive-check: $FAILS check(s) FAILED for $INST"
+  exit 1
+fi
+echo "season-golive-check: all checks passed for $INST"
+exit 0
