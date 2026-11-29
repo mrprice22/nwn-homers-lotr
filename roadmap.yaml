@@ -12208,23 +12208,38 @@ ideas:
     type: Enhancement
     player: "HomelessSon (Server Admin)"
     notes: "<div>More lines on the Season Trends page as the data allows: legendary feats, merit earned, levelling pace, boss kills and kills per week.</div>"
-    impl_notes: "Add series to nwn_manager render/season_trends.py, each shown only for seasons that have the data (a season without it is simply absent from that chart, never zero): legendary-feat picks per week (legfeatdb.legfeat_pick.taken_at), merit earned per week (shared meritdb.merit_ledger, filtered to the season's window), per-character playtime (playtimedb, S2 from 2026-08-31), and once the S3 collectors exist: levelling pace (statsdb.levelups - median level by week), boss kills per week (statsdb.boss_kills), kills/deaths per week (statsdb.kills_daily/deaths_daily). Frozen summary gains the new arrays (bump SUMMARY_VERSION, keep reading v1). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    impl_notes: "Add series to nwn_manager render/season_trends.py, each shown only for seasons that have the data (a season without it is simply absent from that chart, never zero): legendary-feat picks per week (legfeatdb.legfeat_pick.taken_at), merit earned per week (shared meritdb.merit_ledger, filtered to the season's window), per-character playtime (playtimedb, S2 from 2026-08-31), and once the S3 collectors exist: levelling pace (statsdb.levelups - median level by week), boss kills per week (statsdb.boss_kills), kills/deaths per week (statsdb.kills_daily/deaths_daily). Frozen summary gains the new arrays (bump SUMMARY_VERSION, keep reading v1). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><b>Suggestion from stat-levelup-log (2026-11-29):</b> a levelling-pace series - cumulative characters at 40 and at 60 by week since launch, Season 3 onward - needs a stats_db path in the seasons.json registry plus an admin filter in season_trends.py.</div>"
     depends_on: ['wiki-season-registry']
   - id: stat-levelup-log
     title: "Stats: record every level-up with a timestamp (incl. legendary levels)"
     group: progression
     epic: season3-launch
-    status: confirmed
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
-    notes: "<div>Season 3 records when each character reaches each level, for 'first to 40/60' awards and levelling-pace charts.</div>"
-    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table levelups(uuid, cdkey, char_name, level, at). Hooks: module OnPlayerLevelUp (Mod_OnPlrLvlUp in module.ifo.json -&gt; its script) AND the legendary leveler's HGLL_CommitLevelUp (transactional; log only on commit). Enables: first to 40 / 60, levelling pace trend. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    date: "2026-11-29"
+    commit: 2f1c0c9fcb9
+    docs: none
+    notes: "<div>Season 3 records when each character reaches each level, legendary levels included. The wiki's Hall of Fame shows <b>First to 40</b> and <b>First to 60</b> for the first characters to get there.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table levelups(uuid, cdkey, char_name, level, at). Hooks: module OnPlayerLevelUp (Mod_OnPlrLvlUp in module.ifo.json -&gt; its script) AND the legendary leveler's HGLL_CommitLevelUp (transactional; log only on commit). Enables: first to 40 / 60, levelling pace trend. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><b>Shipped 2026-11-29</b> — dev <code>2f1c0c9fcb9</code>, nwn_manager <code>61cc38a</code> (pushed).</div><ul><li><b>HGLL_CommitLevelUp no longer exists</b> - the HGLL leveler was removed (ll-hgll-remove-scripts); levels 41-60 are ordinary engine levels, so Mod_OnPlrLvlUp (= mod_level) is the only hook and a level cannot be logged twice. Nothing levels a PC by script.</li><li>Table levelups(id, at, cdkey, player, uuid, char_name, is_dm, level, class, xp), index (uuid, level). New include stats_lvl_inc.nss (StatsLvl_InitDb + StatsLvl_Record); onmoduleload calls StatsLvl_InitDb() after Stats_InitDb(); mod_level.nss records GetHitDice + the class of that level, skips non-PCs. stats_db.nss untouched (CLAUDE-stats.md now: each collector gets its own include).</li><li>Raw events only: level-downs are not logged; a relevel after XP loss logs the level again and the reader takes each character's first row at or above the level.</li><li>Reader nwn_wiki/players/levels.py: First to 40 / First to 60 Hall of Fame cards; admins (admindb, alt keys folded) and DM rows dropped; only published characters win; ties list everyone; a frozen board counts only level-ups before the freeze date. No-op without statsdb or the table.</li><li>Verified: gated repack 42/42 smoke, 0 errored; rebuild-and-arm exit 0; strings on the INSTALLED dev module: onmoduleload has CREATE TABLE levelups (and chest_events), mod_level has INSERT INTO levelups. Synthetic DB test covers admin, DM, relevel-after-rival and freeze cut.</li><li>Open, not blocking: a deleted character that was first to 40 loses the award to the next earliest (cards link to a character page) - proposed keep; level-downs not logged - proposed not needed for now.</li></ul>"
     manual_steps:
       - step: "Level a test character on dev (normal level and one legendary level), then check statsdb.levelups has both rows with the right level."
         status: open
         kind: uat
         tester: "any"
+      - step: "UAT: take one legendary level (41-60) on dev. Exactly one statsdb.levelups row is written for it."
+        status: open
+        kind: uat
+        tester: "level 40+ character"
+      - step: "UAT: lose a level to death XP loss, then level back up. levelups has two rows for that level, and after a refresh the wiki still shows the character's original first-reach date."
+        status: open
+        kind: uat
+        tester: "any character near a level boundary"
+      - step: "UAT: after the next nightly wiki refresh, with a non-admin character at 40+, the dev wiki Hall of Fame shows a First to 40 card with that character and the right date. Admin characters never appear on it."
+        status: open
+        kind: uat
+        tester: "admin"
   - id: stat-boss-kill-log
     title: "Stats: log every boss kill (who, party, when, fight length)"
     group: progression
