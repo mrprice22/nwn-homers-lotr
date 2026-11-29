@@ -142,6 +142,10 @@ epics:
     title: "Loot Overhaul (Season 3)"
     group: items-gear
     notes: "Random loot for Season 3: rarity tiers and rolled enchantments on chests, creatures and bosses, gem sockets, a token that re-rolls an item's enchantments or grants a bonus boss roll, and a per-character wishlist of the item types you want to see."
+  - id: season3-launch
+    title: "Season 3 launch: go live, keep Season 2 open, season stats on the wiki"
+    group: progression
+    notes: "<div>Season 3 goes live on the apex while Season 2 stays open as a running archive. The wiki gains season-over-season trends, a season switcher on every page, a richer Hall of Fame with Season 2's standings frozen at launch, and Season 3 starts recording new stats from day one for end-of-season awards.</div>"
 
 
 # -----------------------------------------------------------------------------
@@ -4928,10 +4932,12 @@ ideas:
   - id: wiki-chest-stats
     title: "Wiki stat: how many items each player has added vs. removed from the community chest"
     group: wiki-tools
+    epic: season3-launch
     status: wip
     type: Enhancement
     player: Tukwut
     discord: {'thread_id': '1549087834432999448', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549087834432999448'}
+    impl_notes: "Rescoped 2026-11-29 into epic season3-launch (Season 3 collectors). The Donations Chest (thewelloferu placeable x2_easy_Chest2ff, OnClosed don_cheat_close) has NO OnDisturbed hook today, so nothing is logged. Build: OnDisturbed script logging to statsdb.chest_events(at, cdkey, uuid, action add|remove, item_uuid=GetObjectUUID, resref, stack, value) and chest_credit(donor_cdkey, item_uuid, value, taken_by_cdkey, at). ABUSE-RESISTANT metrics (admin requirement): a donor is credited only when a DIFFERENT account withdraws the item (stamp the donor cdkey + deposit time as local vars on the item at deposit; read them at withdrawal); withdrawing your own deposit cancels it with no credit either way; score is TRUE value (the forge's true-value pricing in forge_inc.nss, not GetGoldPieceValue of a cheap-base item), with a value floor and a per-item cap, never item count; each item UUID credits a donor at most once (re-depositing earns nothing); deposit-then-withdraw inside a short window (e.g. 10 min) is ignored; admins and dev/test cheat stock (don_cheat_inc) excluded. Wiki: Benefactor / Most Generous awards + a 'given vs taken' column on player pages. Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
 
   # ---- Items & gear (queued / planned) -------------------------------------
   - id: item-rename
@@ -7850,7 +7856,8 @@ ideas:
   - id: wiki-exclude-admins-from-kill-rankings
     title: "Exclude admin/DM characters from Top Killers and Server Firsts"
     group: wiki-tools
-    status: planned
+    epic: season3-launch
+    status: soon
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
@@ -7908,7 +7915,8 @@ ideas:
   - id: boss-player-kill-stats
     title: "Surface the boss-vs-player kill counts players asked for (bestiarydb.deaths is already being written)"
     group: bosses
-    status: planned
+    epic: season3-launch
+    status: wip
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
@@ -11592,6 +11600,7 @@ ideas:
   - id: s2-hall-of-fame-refresh
     title: "Season 2 Hall of Fame: refresh and recalculate the stats once Season 3 goes live"
     group: wiki-tools
+    epic: season3-launch
     status: planned
     hidden: true
     type: Enhancement
@@ -11599,9 +11608,16 @@ ideas:
     date: "2026-11-05"
     docs: none
     notes: "<div>Season 2's Hall of Fame - top characters, server firsts and bestiary records - recalculated from the final Season 2 data once Season 3 is live.</div>"
-    impl_notes: "<div>Decided 2026-11-05 in place of a Season 3 veteran reward (season-cutover-guide.md section 9): no claim-once veteran NPC this season. Season 1 used bin/gen-halloffame.py in the nwn_homers_lotr_s1 repo (CD-key/playerid identity bridge, 2026-08-13 season cutoff); run the equivalent against the archived Season 2 vault + DBs after the S3 Phase 2 cutover, with the S2 cutoff date.</div>"
+    impl_notes: "Decided 2026-11-05 in place of a Season 3 veteran reward (season-cutover-guide.md section 9). Rescoped 2026-11-29 into epic season3-launch: Season 2 keeps running, so this is the FIRST of two freezes ('s3-launch'; the second is s2-final-freeze when S2 retires). The freeze machinery is wiki-hof-frozen-snapshots, the full award set is wiki-hof-award-catalogue. S1 used bin/gen-halloffame.py in _s1 with a 2026-08-13 cutoff. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s3-promote', 'wiki-hof-frozen-snapshots', 'wiki-hof-award-catalogue', 'stat-season-snapshot']
     manual_steps:
-      - step: "After Season 3 goes live, generate the Season 2 Hall of Fame from the archived S2 data (cutoff = the S3 go-live date) and publish it on the Season 2 archive wiki."
+      - step: "On go-live day, before the role flip: bin/season-snapshot.sh ~/GIT/nwn_homers_lotr_s2 --label s3-launch."
+        status: open
+        kind: admin
+      - step: "In _s2: point bin/refresh-homers-lotr-wiki at --seasons ~/GIT/nwn_homers_lotr/seasons.json and --players-snapshot players-snapshot.json, then run the final S2 build with --hof-freeze s3-launch --hof-freeze-date <go-live date> and --publish."
+        status: open
+        kind: admin
+      - step: "Commit players-snapshot.json, hall-of-fame/ and season-trends/ in _s2; check the frozen page matches the live Hall of Fame and grep the JSON for CD keys (there must be none)."
         status: open
         kind: admin
   - id: wiki-itemprops-pickpocket
@@ -11932,3 +11948,316 @@ ideas:
         status: open
         kind: uat
         tester: "admin"
+  - id: wiki-season-trends
+    title: "Wiki: Season Trends page comparing every season week by week"
+    group: wiki-tools
+    epic: season3-launch
+    status: implemented
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
+    commit: aafaa2e7f81
+    docs: none
+    notes: "<div>A new <b>Season Trends</b> page (Players menu) lines every season up by week since launch: active players, play-hours, new players, peak concurrency, launch-week retention and server firsts.</div>"
+    impl_notes: "nwn_manager ccdbb88 (render/season_trends.py, charts.svg_multiline_chart, --season-trends, SiteChrome.has_season_trends); dev aafaa2e7f81 (season-trends.json + refresh wiring). Frozen per-season summaries in season-trends/ are published with the site (first published by the 2026-11-29 11:50 republish). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Open dev.homerslotr.com/season-trends.html: Season 1 and Season 2 lines render, the totals table reads sensibly, and hovering a point shows its value."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: wiki-season-registry
+    title: "Wiki: one seasons.json registry for Season Trends and the season switcher"
+    group: wiki-tools
+    epic: season3-launch
+    status: confirmed
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>One list of every season (name, status, wiki address, launch and end dates) that every season's wiki reads.</div>"
+    impl_notes: "Rename season-trends.json -&gt; seasons.json and extend each entry: num, label, role (live | archive-running | archived | test), wiki_url, launch/end, deep_link (bool; false for frozen wikis like season1.), activity_cache, bestiary_db, summary, notes. Add the dev realm as role test (label 'Test realm', wiki_url https://dev.homerslotr.com/). nwn_manager: replace --season-trends with --seasons PATH (keep --season-trends as a deprecated alias for one release so an un-updated refresh script does not break the nightly build); Season Trends skips role test. Dev's bin/refresh-homers-lotr-wiki passes --seasons \"$HOME/GIT/nwn_homers_lotr/seasons.json\" (an ABSOLUTE path to dev's copy, so every realm reads one file; season repos are pointed at it by admin steps in s2-hall-of-fame-refresh / s3-go-live). Rename the frozen summary dir reference accordingly but keep the files' paths stable (season-trends/season.json). Today: S1 archived (launch 2026-05-04, end 2026-08-13, deep_link false), S2 live (launch 2026-08-13), S3 not listed until go-live (s3-go-live adds it), dev test. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['wiki-season-trends']
+  - id: wiki-season-switcher
+    title: "Wiki: season switcher in every page header"
+    group: wiki-tools
+    epic: season3-launch
+    status: wip
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Every wiki page gets a <b>Season</b> menu in the header to jump to the same page on another season's wiki, no typing addresses.</div>"
+    impl_notes: "nwn_manager htmlgen/chrome.py: a 'Season N ▾' dropdown next to the brand (:457) or after _custom_manual_dropdowns (:486), built from the seasons registry: one row per season with a badge (Live / Still open / Archived / Test realm), current season marked and not a link. Links are ABSOLUTE: wiki_url + the current page's path (PageCtx knows it); deep_link false -&gt; link to the root. Add the registry rows to SiteChrome (+to_dict/from_dict, so the nwn-wiki-activity subprocess renders the same header). Generate a 404.html ('This page does not exist in Season N' + link home + the switcher) and add not_found_handling: \"404-page\" to dev's wrangler.jsonc assets block (S3 inherits it at promote; S2's copy is an admin step in s3-go-live). Root landing index.html (repo root, hand-written): add a seasons section inside a season-brand:ignore block. Verify with a targeted render of two pages at different depths, check absolute hrefs, and a SiteChrome round-trip. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['wiki-season-registry']
+    manual_steps:
+      - step: "On dev.homerslotr.com open a creature page, use the Season menu to switch to Season 2: you land on the same creature there. Pick Season 1: you land on its home page. Open a made-up URL: the 404 page offers a way home."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: wiki-hof-frozen-snapshots
+    title: "Wiki: frozen Hall of Fame snapshots (Season 2 standings at Season 3 launch)"
+    group: wiki-tools
+    epic: season3-launch
+    status: confirmed
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>The Hall of Fame can be frozen at a date, so Season 2's final standings stay on the wiki while the live board keeps changing.</div>"
+    impl_notes: "nwn_manager: (1) BUG: the --players-snapshot branch in cli.py _load_players (~935-947) returns after loading characters and never runs build_players / compute_achievements / achievement_counts, so a vault-less build silently drops the Hall of Fame and player pages - make the restored records flow through the same path. (2) --hof-freeze LABEL --hof-freeze-date YYYY-MM-DD: write hall-of-fame/.json (award id, title, winners' display names, values, the date; NO cd keys - grep the output) next to the snapshot. (3) --hof-snapshots DIR: render each frozen file as players/hall-of-fame-.html ('Final standings as of ') and link them from the live Hall of Fame. (4) Roadmap/merit-derived awards honour the freeze date as a cutoff (S1 used SEASON1_END in _s1/bin/halloffame/roadmapawards.py). Live page wording stays 'recomputed every build'. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+  - id: wiki-online-per-season
+    title: "Wiki: Who's Online per season once two seasons run at once"
+    group: wiki-tools
+    epic: season3-launch
+    status: wip
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Each open season's wiki shows who is online on that season.</div>"
+    impl_notes: "Today the worker keeps one KV key 'online' and S2 pushes to the apex (SEASON_STATUS_PUSH_URL); after the apex moves to S3, S2's pushes would hit S3's worker and the two rosters would overwrite each other. Dev-side: season-brand.py derives SEASON_STATUS_PUSH_URL = SEASON_WIKI_URL + 'api/online' for roles live and archive (empty for test/dev); push-online-status.py unchanged otherwise; bin/refresh-homers-lotr-wiki: --online-api reads the realm's OWN wiki for live/archive (today non-live reads SEASON_LIVE_WIKI_URL, line ~68), dev keeps reading the live one. Document the per-worker KV binding (wrangler.jsonc kv_namespaces STATUS) and STATUS_TOKEN secret in season-cutover-guide.md section 7; creating the namespace is an admin step in s3-stand-up. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+  - id: wiki-hof-award-catalogue
+    title: "Wiki: Hall of Fame - port Season 1's full award catalogue to the live board"
+    group: wiki-tools
+    epic: season3-launch
+    status: wip
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>The live Hall of Fame grows from 11 awards to Season 1's full set, grouped into Conquest, Fortune, Devotion, Character and NPC sections.</div>"
+    impl_notes: "Port _s1/bin/halloffame/awards.py (+categories.py) into nwn_manager render/achievements.py, data-available ones only: server firsts, boss solo/party, nemesis / most feared / undefeated (bestiarydb.deaths), bestiary + loremaster, gold, family fortune (bankdb kv bankgp/fam_bankgp_*), XP, playtime/regular, altoholic, class/alignment/ability extremes, feat collector, pet keeper, legendary feats first + most picks (legfeatdb legfeat_pick.taken_at / legfeat_alloc.granted_at), quests (questcddb.quest_cd.times_done), lore (meaningwavedb.mw_flag), faction champion (factiondb.faction_standing), Hardest Hitter + total damage (combatdummydb.sessions), Halloween guts (halloweendb.hw_guts). Unused loaders already in players/sources.py (load_server_firsts, load_bosses, load_merit_ledger, ...). Admin exclusion everywhere. Per-account vs per-character exactly as S1 had it, EXCEPT the sum-based awards (wiki-hof-average-awards). Any award S1 did not have, or any new threshold, goes to a design_question with a proposal. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['wiki-hof-frozen-snapshots']
+  - id: wiki-hof-average-awards
+    title: "Wiki: Hall of Fame - stat and skill awards rank by highest average, not sum"
+    group: wiki-tools
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Awards for ability scores and skills go to the highest average instead of the biggest total.</div>"
+    impl_notes: "Admin request 2026-11-29: awards that rank by a SUM of character stats/skills move to the highest AVERAGE. Affected: S1 Titan (sum of six abilities), skill-total awards, live Well-Rounded (avg_ability_total) and Polymath (avg_skill_total), which today average each PLAYER's characters' totals (model.py:271-272, 423-425). Proposal (file as a design_question before building): rank CHARACTERS by mean ability score (total / 6) and mean skill rank, one winning character per award, value shown as 'avg 18.3 per ability'; the player-level average-across-characters versions are retired. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['wiki-hof-award-catalogue']
+  - id: wiki-season-trends-more
+    title: "Wiki: Season Trends - more series (playtime, legendary feats, merit, S3 collectors)"
+    group: wiki-tools
+    epic: season3-launch
+    status: later
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>More lines on the Season Trends page as the data allows: legendary feats, merit earned, levelling pace, boss kills and kills per week.</div>"
+    impl_notes: "Add series to nwn_manager render/season_trends.py, each shown only for seasons that have the data (a season without it is simply absent from that chart, never zero): legendary-feat picks per week (legfeatdb.legfeat_pick.taken_at), merit earned per week (shared meritdb.merit_ledger, filtered to the season's window), per-character playtime (playtimedb, S2 from 2026-08-31), and once the S3 collectors exist: levelling pace (statsdb.levelups - median level by week), boss kills per week (statsdb.boss_kills), kills/deaths per week (statsdb.kills_daily/deaths_daily). Frozen summary gains the new arrays (bump SUMMARY_VERSION, keep reading v1). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['wiki-season-registry']
+  - id: stat-levelup-log
+    title: "Stats: record every level-up with a timestamp (incl. legendary levels)"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 records when each character reaches each level, for 'first to 40/60' awards and levelling-pace charts.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table levelups(uuid, cdkey, char_name, level, at). Hooks: module OnPlayerLevelUp (Mod_OnPlrLvlUp in module.ifo.json -&gt; its script) AND the legendary leveler's HGLL_CommitLevelUp (transactional; log only on commit). Enables: first to 40 / 60, levelling pace trend. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Level a test character on dev (normal level and one legendary level), then check statsdb.levelups has both rows with the right level."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: stat-boss-kill-log
+    title: "Stats: log every boss kill (who, party, when, fight length)"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 logs each boss kill, for fastest-kill and boss-kills-per-week records.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table boss_kills(resref, at, killer_uuid, killer_cdkey, party_uuids, fight_s). Only resrefs in the boss registry (brd_db.nss / respawndb.boss_registry). fight_s = death time - first-damaged time (stamp a local int on the boss at first damage; the bestiary OnDamaged wrapper bst_install is the existing hook). Enables: fastest kill per boss, most boss kills, boss kills per week. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Kill a registry boss on dev (solo, then in a party) and check statsdb.boss_kills: party members listed, fight length plausible."
+        status: open
+        kind: uat
+        tester: "level 60 melee"
+  - id: stat-daily-rollups
+    title: "Stats: daily kill and death counts per character"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 counts kills and deaths per character per day, for weekly trend charts.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Tables kills_daily(uuid, day, n) and deaths_daily(uuid, day, n), PK (uuid, day), one UPSERT beside the existing bestiary writes (Bst_RecordKill / Bst_RecordPCDeath). day = UTC date. Enables: kills and deaths per week on Season Trends. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Kill a few creatures and die once on dev; kills_daily and deaths_daily show today's counts for that character."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: stat-quest-area-log
+    title: "Stats: timestamp quest completions and first visit to each area"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 records quest completions and the first time each character reaches each area, for a quest race and an Explorer award.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Tables quest_done(uuid, quest, at) written beside every questcddb stamp (questcddb keeps only the last time), and area_first(uuid, area, at) PK (uuid, area) - INSERT OR IGNORE from the per-area OnEnter every area already runs (leash_to_area.nss), PCs only, skip DMs; cache 'already recorded' as a local int on the PC per area so a re-entry costs no SQL. Enables: quest race, Explorer (every reachable area - module-index/area_paths.json gives the reachable set). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Enter two new areas and finish a repeatable quest on dev; area_first and quest_done have the rows, and re-entering an area adds nothing."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: stat-loot-forge-log
+    title: "Stats: rolled loot drops by rarity, named drops, Shard of Fate and forge use"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 counts rolled loot by rarity, named drops and forge work, for 'luckiest' and 'Master Smith' style awards.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Tables loot_daily(uuid, day, rarity, n) from Loot_Roll() in loot_inc.nss (credit the character that triggered the roll), loot_named(uuid, resref, at) for named-item awards, fate_uses(uuid, at) for the Shard of Fate, forge_daily(uuid, day, action, n) from forge_inc.nss commit paths (forge, disenchant commit only - never the plan/preview step). loot_data_inc changes need repack-homers-lotr-clean (CLAUDE-loot.md). Enables: luckiest, legendary drops, Master Smith. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    manual_steps:
+      - step: "Open a few chests and forge one item on dev; loot_daily and forge_daily count them."
+        status: open
+        kind: uat
+        tester: "any"
+  - id: stat-season-snapshot
+    title: "Ops: one-command cold snapshot of a season's vault and databases"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>A season's characters and records can be archived in one step, so end-of-season standings can always be rebuilt.</div>"
+    impl_notes: "bin/season-snapshot.sh  [--label final]: read the repo's server.env (NWN_HOME_DIR, SEASON_NUM), copy servervault/ and every per-season database/*.sqlite3 (sqlite3 .backup for consistency; NOT the shared merit/admin symlinks - copy those once separately, labelled) plus the run dir's activity-sessions.json into ~/OneDrive/Games/NWNHomersLOTR/backups/s/-/ with a manifest (file, size, sha1). Read-only against the realm; never stops it. --dry-run prints the plan. Run it from the dev repo against any season repo. Automates season-cutover-guide.md section 7 step 1. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+  - id: s3-cutover-prep
+    title: "Season 3 cutover prep: dev-side fixes and a go-live preflight check"
+    group: progression
+    epic: season3-launch
+    status: confirmed
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Behind-the-scenes preparation for the Season 3 launch.</div>"
+    impl_notes: "Dev-side, autopilot-safe: (1) unpacked/servershout4.nss lines ~46-47: the early-access wipe notice still says 'SEASON 2 TEST REALM ... August 5th, 2026. Season 1 stays online on port 5121' - make it season-agnostic or Season 3 text (keep the COLOR_LIGHT_BLUE include constant, never an inline  literal). (2) bin/prod-busy counts only role live (lines ~86-98): count every RUNNING season (live + archive) so unattended builds never load the box while S2 still has players. (3) season-cutover-guide.md section 5 step 5a snippet seeds from S1's dirs (lines ~428, 440): seed from the outgoing LIVE season's NWN_HOME_DIR/NWN_RUN_DIR instead. (4) bin/roadmap-editor.py _REALM_COLORS (~1670): add S3. (5) New bin/season-golive-check : READ-ONLY preflight printing PASS/FAIL per check - home + run dirs exist with .nwn-volume-id markers matching the realm; database/{merit,admin}db.sqlite3 are symlinks into ~/.local/share/nwn-shared; hak/ tlk/ override/ present and non-empty; run dir has settings.tml (a file) and anvil/ (a real dir); systemd units installed for the instance; no nwn_homers_lotr_s1 unit enabled (S1 shares 5121/8000); docs/index.html exists and is newer than the last promote; SEASON_ROLE and SEASON_WIKI_URL consistent. Exit 0 only when all pass. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+  - id: s3-stand-up
+    title: "Season 3 cutover: stand up the Season 3 realm on the SSD"
+    group: progression
+    epic: season3-launch
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3's server is set up alongside Season 2.</div>"
+    impl_notes: "Admin steps, run interactively with Claude. Source for seeding is S2 (not S1). Each step is in season-cutover-guide.md section 5 (5a home/run, 5b Anvil, 6 shared DBs, 7 Cloudflare, 9 systemd). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s3-cutover-prep']
+    manual_steps:
+      - step: "SSD: create the S3 home + run dirs on /var/mnt/ssd250, add bind lines to /etc/fstab at the ORIGINAL paths (~/.local/share/Neverwinter Nights S3, ~/.local/state/nwnxee-homer-s3) next to S2's, mount, write the .nwn-volume-id markers (sudo)."
+        status: open
+        kind: admin
+      - step: "Seed the S3 home dir from S2's: hak/, tlk/, override/, the .ini files and settings.tml; run dir: settings.tml as a FILE and anvil/ as a real directory with the plugins (runbook section 5, steps 5a/5b)."
+        status: open
+        kind: admin
+      - step: "In _s3: bin/season-shared-dbs.sh --apply (before first boot), then bin/season-units.sh --install; verify mounts.conf lists the SSD mount units."
+        status: open
+        kind: admin
+      - step: "Cloudflare: create worker homers-lotr-wiki-s3 on the _s3 repo with season3.homerslotr.com, a KV namespace bound as STATUS, and the STATUS_TOKEN secret (matching SEASON_STATUS_PUSH_TOKEN in _s3 server.env.local)."
+        status: open
+        kind: admin
+      - step: "Delete Season 1's ops app-grid shortcuts and keep every nwn_homers_lotr_s1 unit disabled - S1 shares port 5121/8000 with S3."
+        status: open
+        kind: admin
+  - id: s3-promote
+    title: "Season 3 cutover: promote dev to Season 3 and smoke-test it"
+    group: progression
+    epic: season3-launch
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 receives everything on the test realm.</div>"
+    impl_notes: "Admin steps. Launches with everything on dev at go-live (admin decision 2026-11-29). Expect a burst of 'deployed' updates: season-promote.sh runs roadmap-reconcile-deployed.py. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s3-stand-up', 'stat-levelup-log', 'stat-boss-kill-log', 'stat-daily-rollups', 'stat-quest-area-log', 'stat-loot-forge-log', 'wiki-chest-stats', 'wiki-season-registry', 'wiki-season-switcher', 'wiki-hof-frozen-snapshots']
+    manual_steps:
+      - step: "Commit (and UAT) any dev work in progress - S3 gets everything on dev."
+        status: open
+        kind: admin
+      - step: "Run python3 bin/gen-release-notes.py --audience players BEFORE promoting (the range is empty afterwards) and keep the output for the launch post."
+        status: open
+        kind: admin
+      - step: "bin/season-promote.sh --to nwn_homers_lotr_s3 --apply; build the hak, bin/refresh-nwsync in _s3."
+        status: open
+        kind: admin
+      - step: "Boot S3 still behind its password, log in as admin: module loads, merit balance reads, statsdb tables created. Stop it."
+        status: open
+        kind: admin
+      - step: "Clear S3's test data (runbook section 7 step 3 snippet - never touch the merit/admin symlinks), then run bin/season-golive-check ~/GIT/nwn_homers_lotr_s3 until it passes."
+        status: open
+        kind: admin
+  - id: s3-go-live
+    title: "Season 3 cutover: go live - Season 3 on the apex, Season 2 stays open"
+    group: progression
+    epic: season3-launch
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Season 3 opens to everyone at homerslotr.com. Season 2 stays playable on its own port, with its wiki at season2.homerslotr.com.</div>"
+    impl_notes: "Admin steps, straight to live (no early-access window). S2 role -&gt; archive: still playable, merit shop admin-only (profile default, admin decision 2026-11-29), wiki keeps rebuilding nightly at season2.homerslotr.com, Phase 3 deferred (season-archive-running-docs). meritdb/admindb are shared by S2, S3 and dev: no schema change to either during the overlap. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s2-hall-of-fame-refresh', 'wiki-online-per-season']
+    manual_steps:
+      - step: "Enable S3's backup unit FIRST (shared-DB backups run only on the live instance), then flip: _s3 SEASON_ROLE=live, SEASON_WIKI_URL=https://homerslotr.com/; _s2 SEASON_ROLE=archive, SEASON_WIKI_URL=https://season2.homerslotr.com/."
+        status: open
+        kind: admin
+      - step: "Both repos: python3 bin/season-brand.py --apply and python3 bin/season-profile.py --apply; S2 gets wrangler not_found_handling + the --seasons refresh flag by hand. Update dev's seasons.json: S3 live (launch date), S2 archive-running."
+        status: open
+        kind: admin
+      - step: "Repack and deploy both; restart S2 when it is empty (reboot-on-empty) - its only visible change is the merit shop going admin-only; re-run season-units.sh for both and give S2's slice a middle weight, not the tooling default."
+        status: open
+        kind: admin
+      - step: "Full S3 wiki build + push (_s3 bin/refresh-homers-lotr-wiki --publish), THEN move homerslotr.com from worker homers-lotr-wiki-s2 to homers-lotr-wiki-s3 and purge the cache; season2.homerslotr.com back on the S2 worker. Who's Online: S3 pushes to the apex, S2 to season2."
+        status: open
+        kind: admin
+      - step: "Remove NWN_PLAYERPASSWORD from _s3 server.env.local, start S3; verify both realms in the server browser, the same merit balance on both, no cheat chest, no Ping Pong, no wipe notice on S3."
+        status: open
+        kind: admin
+      - step: "Re-text S2's recent_updates board ('Season 3 is live on port 5121; this realm stays open'), post the Discord announcement from the players release notes."
+        status: open
+        kind: admin
+      - step: "Day after launch: Season Trends lists Season 3, the season switcher shows S3 Live / S2 Still open, and season2.homerslotr.com rebuilt overnight."
+        status: open
+        kind: uat
+        tester: "admin"
+  - id: season-archive-running-docs
+    title: "Docs: running a retired season alongside the live one"
+    group: progression
+    epic: season3-launch
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>Behind-the-scenes documentation for keeping an older season open.</div>"
+    impl_notes: "season-cutover-guide.md: a section for an archive-role season that keeps running after Phase 2 - Phase 3 deferred, wiki-publish + backup units stay on, prod-busy counts it, Who's Online per realm, the retirement trigger (proposal for a design_question: Season Trends shows fewer than ~3 active players a week for 4 straight weeks), and the slot note: while S2 runs, slot B (5122/8001) stays taken, so Season 4 needs S2 retired or a new port pair. Update the project memory note on season rotation. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s3-go-live']
+  - id: s2-final-freeze
+    title: "Season 2 retirement: final Hall of Fame freeze and archive"
+    group: progression
+    epic: season3-launch
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    notes: "<div>When Season 2 closes, its Hall of Fame is frozen for good and its wiki is archived.</div>"
+    impl_notes: "Triggered when S2's population drops (see season-archive-running-docs for the trigger). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    depends_on: ['s3-go-live']
+    manual_steps:
+      - step: "bin/season-snapshot.sh ~/GIT/nwn_homers_lotr_s2 --label final."
+        status: open
+        kind: admin
+      - step: "Final S2 build with --hof-freeze s2-final --hof-freeze-date <close date> --publish; commit."
+        status: open
+        kind: admin
+      - step: "Phase 3 (runbook section 8): stop/disable S2's units, archive its GitHub repo, set seasons.json role archived + deep_link false."
+        status: open
+        kind: admin
