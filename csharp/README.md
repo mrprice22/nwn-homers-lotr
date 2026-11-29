@@ -3,7 +3,9 @@
 An in-process [Anvil](https://nwn-dotnet.github.io/Anvil/) plugin that runs the
 `DungeonSolitaire.Core` C# card game inside the NWN module, in the prepped area
 **`area017`** ("Dungeon Solitaire"). Cards are portrayed by NWN creatures and
-statues instead of sprites; players read a card by **examining** the figure.
+statues instead of sprites. The game is played through an **NUI card table**
+(`DsTableWindow.cs`): every decision and all card reading happen in that window,
+and the creatures in the room are the spectacle.
 
 The card-game engine (`DungeonSolitaire.Core`) is a separate project —
 [**Dungeon Solitaire**](https://github.com/mrprice22/Dungeon-Solitaire), designed
@@ -19,81 +21,93 @@ console front-end.
 
 ## How it plays
 
-1. A player pulls the **DS_NewGame** lever and becomes the *active player*.
-2. The board renders: five enemy columns at the `DS_C{col}_R{row}` waypoints
-   (face-down cards are statues, revealed cards are named NPCs) and the player's
-   hand of ally NPCs lined up around `DS_Hand` (they spawn at `DS_Hand_SPAWN` and
-   walk in).
-3. Each turn the player **clicks an ally**, which opens the `ds_attack`
-   conversation to pick a target column (or "unleash" for area effects). The ally
-   lunges, VFX play, the front enemy takes damage / dies / reveals the next card.
-4. When an effect needs a further decision (discard a card, pick a target enemy,
-   choose which queued effect fires next, retrieve from the graveyard, a yes/no),
-   the **`ds_choice`** popup opens automatically with the real options. If the
-   player closes it without choosing, it re-opens a few seconds later (it never
-   auto-picks for them). Long lists (e.g. a deep graveyard) page in blocks of ten.
-5. An invisible narrator, **"The Dungeon"**, *speaks* the engine's running
-   commentary — attacks, effect activation/resolution, deaths, rewards, phase
-   banners, win/loss — as in-game talk, colour-coded per log level (mirroring the
-   upstream console front-end's palette). Heard by the active player and any
-   spectators in the area. Verbosity is tunable via `DsConfig.SuppressedLogLevels`
-   (default trims the low-priority `Subtle`/`ExtraInfo`/`Debug` chatter).
-6. A revealed enemy's **NWN hit points track its card health** (current/max
-   ratio), so the engine's "grazed / badly wounded / near death" tint and health
-   bar reflect the card, and its name reads e.g. `Lurtz (HP 3/6)`. Cards are
-   `Immortal`/`Plot`; any manual player damage is reverted to the engine value.
-7. Win by clearing every column; lose if you run out of allies. The score is
+1. A player pulls the **DS_NewGame** lever, becomes the *active player*, and the
+   **card table** (NUI window `ds_table`) opens.
+2. The board renders in the room: five enemy columns at the `DS_C{col}_R{row}`
+   waypoints (face-down cards are statues, revealed cards are named NPCs) and the
+   player's hand of ally NPCs lined up around `DS_Hand` (they spawn at
+   `DS_Hand_SPAWN` and walk in). The card table mirrors it. Each enemy column shows
+   up to four cards, each with the portrait of the creature it spawns as (face-down
+   cards show the stock "Shadow" portrait as a card back). The hand is a list on the
+   right.
+3. **Reading cards.** Click any card on the table (portrait or name) and its full
+   rules text appears in the wrapping detail pane: stats, plus every effect as
+   "Kind - Name: description". Face-down cards never send their real text to the
+   client.
+4. **Each turn.** Pick an ally in the hand list, or click the ally creature in the
+   room, which opens the table and selects it. The detail pane then previews what a
+   strike on each column would hit, with the front enemy's "if it survives / if it
+   dies" effects. Press **Strike N** above a column, or **Unleash** for an
+   InsteadOfAttack ally. The ally lunges, VFX play, and the front enemy takes damage,
+   dies or reveals the next card.
+5. **Decisions.** When an effect needs a further decision (discard a card, pick a
+   target enemy, choose which queued effect fires next, retrieve from the graveyard,
+   a yes/no), the options appear as a list on the table. There is no paging, and a
+   "?" beside a card option shows that card's text. The table re-opens itself for
+   the active player if it was closed, and it never auto-picks.
+6. The engine's running commentary (attacks, effects, deaths, rewards, phase
+   banners, win/loss) goes to the combat/server pane of everyone in the area, and
+   the last few lines also show in the table's log pane. It is colour-coded by
+   content and log level (`LogColors`). Verbosity is tunable via
+   `DsConfig.SuppressedLogLevels`.
+7. A revealed enemy's **NWN hit points track its card health** (current/max
+   ratio), so the health bar reflects the card. Cards are `Immortal`/`Plot`; any
+   manual player damage is reverted to the engine value. The creature's name and
+   description still carry the card text, as flavour on examine.
+8. Win by clearing every column; lose if you run out of allies. The score is
    written to the **DS_HighScore** gravestone and persisted.
-8. Bystanders may watch but cannot act. If the active player leaves the area or
-   logs out for 30 s, the board clears and the next lever-puller takes over.
+9. **Bystanders.** Bystanders who pull the lever or click an ally get a
+   **read-only** copy of the table (actions disabled; card clicks still show detail
+   to them alone). The lever never restarts a running game: **New game** is a
+   two-click button on the active player's table. If the active player leaves the
+   area or logs out for 30 s, the board clears and every table closes.
 
 ## Architecture
 
 | File | Role |
 |------|------|
-| `DsManager.cs` | Anvil service: wires the lever, gates bystanders, owns the single session, clears the board on abandonment, hosts the `ds_attack` and `ds_choice` conversation script handlers. |
-| `DsSession.cs` | One live game: runs the blocking `GameEngine` on a background thread and marshals its `GameEventBus` events onto the main thread; drives the effect-pacing / input handshake, the attack flow, and the secondary-choice popup (builds the menu, sets the dialog tokens, owns the invisible narrator speaker, re-pops on close). Also hooks the engine's `GameLogger` and relays each line as colour-coded narrator talk. |
+| `DsManager.cs` | Anvil service: wires the lever (start / reopen the table / spectate), owns the single session, clears the board on abandonment, and handles `ds_ally_click`, the `[ScriptHandler]` installed in each ally's OnConversation slot so a world click opens the table. |
+| `DsSession.cs` | One live game: runs the blocking `GameEngine` on a background thread and marshals its `GameEventBus` events onto the main thread; drives the effect-pacing / input handshake. Captures a `TableSnapshot` at every parked point and exposes the table's actions (`SelectAlly`, `Strike`, `Unleash`, `SubmitChoice`, `RequestRestart`), each re-checking the active player, the in-flight flag and that the engine is still parked on the snapshot's `InputRequest`. Relays `GameLogger` lines to the combat pane and the table log. |
+| `DsTableWindow.cs` | The NUI card table: layout, per-viewer rendering from the snapshot (bind writes diffed per viewer), click routing, spectator read-only mode. |
+| `TableSnapshot.cs` | Immutable capture of everything the table shows (columns, fronts, strike previews, hand, pending choice, counters), taken only while the engine is parked. `CardView` hides face-down cards' text. |
 | `MainThreadDispatcher.cs` | Serializes engine-thread work onto Anvil's main thread (the NWN analogue of Godot's `CallDeferred`). |
 | `BoardView.cs` / `CardActor.cs` | Reconcile engine state to spawned statues/creatures; spawn, reveal, reposition, lunge. `CardActor` also maps card health onto the creature's HP and reverts manual damage. |
-| `CardCreatureMap.cs` | Card → creature blueprint resref (real matches + Old-Tagget placeholders), the examine-description text, the `Name (HP x/y)` label, and the one-line choice-menu labels. |
+| `CardCreatureMap.cs` | Card → creature blueprint resref (real matches + Old-Tagget placeholders), the examine-description text, the `Name (HP x/y)` label, the plain-text NUI labels / detail text, and the portrait cache (learned from each creature as it spawns). |
 | `Vfx.cs` / `DsConfig.cs` | Effect→VFX map and the area/tag/timing constants (timings ported from the Godot front-end). |
-| `LogColors.cs` | Maps the engine's `LogLevel` to an NWN talk colour, mirroring the upstream console front-end's palette; used to colour the narrator's spoken lines. |
+| `LogColors.cs` | Maps the engine's `LogLevel` to an NWN talk colour, mirroring the upstream console front-end's palette; used to colour the combat-log and table-log lines. |
 | `HighScoreStore.cs` | Persists results to JSON under the server plugin-data dir and renders the gravestone description. |
 
 The threading model mirrors `Dungeon-Solitaire.Godot` exactly: the engine blocks
 on `RunTurn()`/`SubmitInput`/`AcknowledgeEffect`; we never block Anvil's main
 thread, and only read engine collections at points where the engine thread is
 provably parked (SelectAlly, secondary choices, paced effect beats, turn-end,
-game-over).
+game-over). The card table follows the same rule strictly: it renders only from the
+last `TableSnapshot`, never from live engine collections.
 
-### Secondary-choice popup (`ds_choice`)
+### Secondary choices
 
 `InputRequest`s other than the ally/column attack (`SelectCardFromHand`,
-`SelectCardFromGraveyard`, `SelectEnemy`, `SelectEffect`, `SelectChoice`) used to
-auto-resolve to option 0. They now pop the `ds_choice` conversation. The engine is
-parked inside `RequestInput` while this happens, so the request's option lists are
-safe to read. `DsSession` builds the option labels, writes them into custom dialog
-tokens (`NWScript.SetCustomToken`, IDs 5400–5411 — see `DsConfig.Choice*Token`),
-co-locates an invisible session-owned narrator on the player, and starts a private
-conversation; `DsManager`'s `ds_chc*`/`ds_chs*`/`ds_chnext`/`ds_chend` handlers gate
-slots, submit the pick, page, and detect close. **Abort vs. answered** is told apart
-by reference identity: on close, if `GameEngine.PendingInput` is still the *same*
-`InputRequest` after `ChoiceReopenDelay`, the player aborted and we re-pop; a real
-selection advances the engine to a different request, so no re-pop fires.
+`SelectCardFromGraveyard`, `SelectEnemy`, `SelectEffect`, `SelectChoice`) are
+captured into the snapshot's choice list while the engine is parked inside
+`RequestInput`, so the option lists are safe to read. The table shows them as a
+`NuiList`, and a click submits the row index. A pick is accepted only if the live
+`PendingInput` is still the very `InputRequest` the snapshot came from (reference
+identity), so a stale click can never answer the wrong question. This replaced
+the `ds_choice` conversation (custom tokens 5400-5411, pages of ten, re-pop on
+close), which was removed along with `ds_attack` (tokens 5420-5440).
 
-### Narration relay (`GameLogger` → narrator talk)
+### Narration relay (`GameLogger` → combat log + table log)
 
 `DungeonSolitaire.Core` narrates the whole game through its static `GameLogger`
 (an `Action<LogLevel,string>` that defaults to a no-op — the upstream console
 front-end hooks it to colour-print each line). On `Start()`, `DsSession` installs
-its own hook and brings the invisible **"The Dungeon"** narrator on stage; each
-log line is colour-coded by `LogLevel` (`LogColors.ForLevel`), then `SpeakString`
-spoken as normal in-game talk. The hook fires on the engine thread, so lines are
-marshalled through the `MainThreadDispatcher` in emission order — they interleave
-correctly with the paced VFX/`Board.Sync` beats. `Teardown()` resets the global
-hook to a no-op before the narrator is destroyed. Suppressed levels live in
-`DsConfig.SuppressedLogLevels` (default `{ Debug, Subtle, ExtraInfo }`; drop the
-last two for full console parity).
+its own hook; each line is colour-coded (`LogColors.ForLine`) and sent to the
+combat/server pane of everyone in the area, and appended to the card table's log
+pane. The hook fires on the engine thread, so lines are marshalled through the
+`MainThreadDispatcher` in emission order — they interleave correctly with the
+paced VFX/`Board.Sync` beats. `Teardown()` resets the global hook to a no-op.
+Suppressed levels live in `DsConfig.SuppressedLogLevels` (default
+`{ Debug, Subtle, ExtraInfo }`; drop the last two for full console parity).
 
 ## Build
 
@@ -133,11 +147,11 @@ runtime, so it is not copied to the output.
    ```bash
    nwn-manager repack
    ```
-   New module resources: `ds_facedown.utp` (statue), `ds_attack.dlg`
-   (column-pick conversation), `ds_choice.dlg` (secondary-choice popup), and the
-   updated `area017` placeable descriptions. The dialogs' `ds_atk*` / `ds_ch*`
-   scripts are handled by the plugin's `[ScriptHandler]` methods — there are no
-   `.nss` files for them, and none are needed.
+   Module resources: `ds_facedown.utp` (statue), the `ds_*` card creature
+   blueprints, and the `area017` placeable descriptions. The interface itself is
+   all plugin-side (NUI), so a UI-only change needs no repack — just the DLLs and
+   a restart. The allies' `ds_ally_click` OnConversation script is a
+   `[ScriptHandler]` in `DsManager`; there is no `.nss` for it, and none is needed.
 4. Restart that season's server (`systemctl --user restart
    nwn-season-server@<repo-dir-name>.service`) and check
    `podman logs $NWN_CONTAINER_NAME` for:
@@ -151,7 +165,7 @@ runtime, so it is not copied to the output.
 
 ## Regenerating the GFF assets
 
-`ds_facedown.utp.json`, `ds_attack.dlg.json`, and `ds_choice.dlg.json` are emitted by:
+`ds_facedown.utp.json` is emitted by:
 
 ```bash
 python3 csharp/DungeonSolitaire.Nwn/gen_gff.py

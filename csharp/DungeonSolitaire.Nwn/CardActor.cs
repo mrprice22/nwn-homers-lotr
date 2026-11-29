@@ -11,8 +11,8 @@ namespace DungeonSolitaire.Nwn;
 /// <summary>
 /// The NWN representation of a single engine <see cref="Card"/>: a face-down
 /// statue placeable (hidden enemy) or a creature NPC (revealed enemy / hand ally).
-/// All card data is surfaced through the spawned object's name + description so the
-/// player reads it by examining the NPC.
+/// The NUI card table (<see cref="DsTableWindow"/>) is the primary interface; the
+/// object's name + description still carry the card text as flavour on examine.
 /// </summary>
 internal sealed class CardActor
 {
@@ -60,6 +60,7 @@ internal sealed class CardActor
 
         c.Name = CardCreatureMap.BuildName(Card);
         c.Description = CardCreatureMap.BuildDescription(Card);
+        CardCreatureMap.LearnPortrait(Card, c);
 
         // Inert "card" creature: never dies, never wanders, never fights, never drops loot.
         // Blueprints are pre-set to Merchant faction with no event scripts, so no runtime
@@ -80,12 +81,12 @@ internal sealed class CardActor
         }
         else
         {
-            // Allies are clickable to start the attack conversation. Native click-to-talk
-            // only opens a creature's DialogResRef if its OnConversation (event 5007) slot
-            // calls BeginConversation — so install a PC-click-only opener there. Without it
-            // the empty slot means clicking does nothing (the bug that defeated earlier fixes).
-            c.DialogResRef = DsConfig.AttackDialog;
-            NWScript.SetEventScript(c.ObjectId, NWScript.EVENT_SCRIPT_CREATURE_ON_DIALOGUE, "ds_ally_conv");
+            // Allies are a shortcut into the NUI card table: clicking one runs its
+            // OnConversation slot (event 5007), which DsManager handles as a [ScriptHandler]
+            // (no .nss) to open the table with this ally selected. There is no conversation
+            // any more — the card table is the whole interface — so DialogResRef stays empty.
+            c.DialogResRef = "";
+            NWScript.SetEventScript(c.ObjectId, NWScript.EVENT_SCRIPT_CREATURE_ON_DIALOGUE, DsConfig.AllyClickScript);
         }
 
         // Map the card's life onto NWN HP so the engine's "badly wounded" / "near death"

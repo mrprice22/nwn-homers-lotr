@@ -132,6 +132,83 @@ internal static class CardCreatureMap
         }
     }
 
+    // ── NUI card table text (plain: NUI labels do not parse NWN colour tokens) ──
+
+    /// <summary>Plain one-line label for a card: the NUI equivalent of <see cref="ChoiceLabel"/>.</summary>
+    public static string PlainLabel(Card card, bool asEnemy)
+    {
+        if (asEnemy)
+        {
+            string fx = card.survivorEffect?.name is { Length: > 0 } sur ? sur : card.deathEffect?.name ?? "";
+            string tail = fx.Length > 0 ? $" - {fx}" : "";
+            return $"{card.name} (HP {card.currentHealth}/{card.maxHealth}, Reward {card.reward}){tail}";
+        }
+        string atk = card.attackEffect?.name is { Length: > 0 } a ? $" - {a}" : "";
+        return $"{card.name} (ATK {card.baseAttack}){atk}";
+    }
+
+    /// <summary>Second line of a card tile: stats plus the headline effect name.</summary>
+    public static string TileStats(Card card, bool asEnemy)
+    {
+        if (asEnemy)
+            return $"HP {card.currentHealth}/{card.maxHealth}  Rwd {card.reward}";
+        return $"ATK {card.baseAttack}";
+    }
+
+    /// <summary>
+    /// Full rules text for the NUI detail pane: name, role, stats, then every effect the
+    /// card carries as "Kind - Name: description". All three effects are listed whatever
+    /// the card's current role, because cards change sides (Transform, resurrection) and
+    /// a player planning ahead needs the whole card, not just the half in play right now.
+    /// </summary>
+    public static string BuildDetail(Card card, bool asEnemy)
+    {
+        var sb = new StringBuilder();
+        sb.Append(card.name);
+        if (!string.IsNullOrWhiteSpace(card.flavorType)) sb.Append("  [").Append(card.flavorType).Append(']');
+        sb.Append('\n');
+        sb.Append(asEnemy ? "Enemy" : "Ally")
+          .Append($"  |  ATK {card.baseAttack}  |  HP {card.currentHealth}/{card.maxHealth}  |  Reward {card.reward}\n");
+        AppendEffect(sb, "Attack", card.attackEffect, !asEnemy);
+        AppendEffect(sb, "If it survives", card.survivorEffect, asEnemy);
+        AppendEffect(sb, "If it dies", card.deathEffect, asEnemy);
+        return sb.ToString().TrimEnd();
+    }
+
+    private static void AppendEffect(StringBuilder sb, string kind, Effect? e, bool active)
+    {
+        if (e == null || string.IsNullOrWhiteSpace(e.name)) return;
+        sb.Append('\n').Append(active ? "" : "(inactive) ").Append(kind).Append(" - ")
+          .Append(e.name).Append(": ").Append(e.description?.Trim() ?? "");
+    }
+
+    // ── Portraits ──────────────────────────────────────────────────────────────
+    // The NUI tiles show the portrait of the creature a card spawns as. We learn each
+    // blueprint's portrait from the live object the first time it spawns (portraits.2da
+    // is not readable from here without a resman lookup), keyed by blueprint resref, so
+    // a hand card that has not been drawn this game still has art if it ever appeared.
+
+    private static readonly Dictionary<string, string> PortraitByResRef = new();
+
+    /// <summary>
+    /// NUI image for the face-down card back: the stock "Shadow" portrait (a dark figure on
+    /// red), base game, so every client has it. The ds_facedown statue has no portrait of
+    /// its own (PortraitId 0 = the blank "****" row).
+    /// </summary>
+    public const string CardBackPortrait = "po_shadow_" + DsConfig.PortraitSize;
+
+    /// <summary>Record the portrait of a freshly spawned card creature.</summary>
+    public static void LearnPortrait(Card card, NwCreature creature)
+    {
+        string baseRef = creature.PortraitResRef ?? "";
+        if (baseRef.Length <= 3) return;            // "" or a bare "po_" — no portrait set
+        if (Resolve(card) is { Length: > 0 } rr) PortraitByResRef[rr] = baseRef + DsConfig.PortraitSize;
+    }
+
+    /// <summary>NUI image resref for a card; the card back if its creature has never spawned.</summary>
+    public static string PortraitFor(Card card)
+        => Resolve(card) is { Length: > 0 } rr && PortraitByResRef.TryGetValue(rr, out string? img) ? img : CardBackPortrait;
+
     /// <summary>
     /// Full card text for the spawned NPC's description. Shown when the player examines
     /// the creature. Only the effects relevant to the card's current role are shown.

@@ -9,8 +9,8 @@ namespace DungeonSolitaire.Nwn;
 /// <summary>
 /// Top-level Dungeon Solitaire service: owns the single live session, claims the
 /// area for the lever-puller, gates bystanders out, clears the board when the
-/// active player leaves or logs out for too long, and routes the attack
-/// conversation (ds_attack) into the session.
+/// active player leaves or logs out for too long, and routes world clicks on ally
+/// creatures (ds_ally_click) into the session's NUI card table.
 /// </summary>
 [ServiceBinding(typeof(DsManager))]
 internal sealed class DsManager
@@ -60,16 +60,13 @@ internal sealed class DsManager
 
         if (_session is { IsAlive: true })
         {
-            if (_session.ActivePlayer == pc)
-            {
-                pc.SendServerMessage("Restarting your game of Dungeon Solitaire...", ColorConstants.Lime);
-                EndSession(announce: false);
-                StartNewGame(pc);
-            }
-            else
-            {
-                pc.SendServerMessage($"{_session.ActivePlayerName} is playing Dungeon Solitaire right now. Wait for the board to clear.", ColorConstants.Orange);
-            }
+            // The lever never restarts a running game — that is the card table's two-click
+            // "New game" button, so a stray pull can't throw away a game in progress.
+            // The active player gets their table back; anyone else gets a read-only view.
+            if (_session.ActivePlayer != pc)
+                pc.SendServerMessage($"{_session.ActivePlayerName} is playing Dungeon Solitaire right now. "
+                                     + "You can watch from the card table; wait for the board to clear to play.", ColorConstants.Orange);
+            _session.OpenTable(pc);
             return;
         }
 
@@ -86,11 +83,20 @@ internal sealed class DsManager
                  $"(IsDM={pc.IsDM}, IsPlayerDM={pc.IsPlayerDM}).");
 
         var board = new BoardView(_area);
-        var session = new DsSession(pc, board, _dispatcher, _scores, onEnded: () => { });
+        var session = new DsSession(pc, board, _dispatcher, _scores, onEnded: () => { },
+                                    onRestartRequested: () => RestartFor(pc));
         session.AllySpawnedHook = WireAlly;   // per-ally diagnostics as each spawns
         _session = session;
         _awaySeconds = 0;
         session.Start();
+    }
+
+    /// <summary>The card table's confirmed "New game": replace the session, if it is still theirs.</summary>
+    private void RestartFor(NwPlayer pc)
+    {
+        if (_session is not { IsAlive: true } || _session.ActivePlayer != pc || !pc.IsValid) return;
+        pc.SendServerMessage("Restarting your game of Dungeon Solitaire...", ColorConstants.Lime);
+        StartNewGame(pc);
     }
 
     private void EndSession(bool announce, string? message = null)
@@ -139,123 +145,35 @@ internal sealed class DsManager
         }
     }
 
-    // ── Ally selection via native click-to-talk ──────────────────────────────────
-    // The active player left-clicks (or F1s) an ally NPC to open the ds_attack picker.
-    // Each ally carries DialogResRef = ds_attack and a PC-click-only OnConversation script
-    // (ds_ally_conv) installed in CardActor.Render, so the engine opens the dialog natively
-    // — leaving normal movement / door / right-click-examine controls intact (unlike the
-    // old cursor-targeting mode). The ds_atkc*/ds_atk* handlers below then drive the picker.
+    // ── World click on an ally → the card table ──────────────────────────────────
+    // Each hand ally's OnConversation slot (event 5007) runs "ds_ally_click", installed in
+    // CardActor.Render. There is no .nss: this [ScriptHandler] answers it. It opens the
+    // clicker's card table focused on that ally; for the active player it also selects it.
+    // There is no conversation any more, so allies carry no DialogResRef.
 
-    // Diagnostic: log each ally's dialogue wiring as it spawns, so the log shows the
-    // runtime DialogResRef and OnDialogue script slot.
+    // Diagnostic: log each ally's wiring as it spawns.
     private void WireAlly(NwCreature ally)
     {
         string onDialogue = NWScript.GetEventScript(ally.ObjectId, NWScript.EVENT_SCRIPT_CREATURE_ON_DIALOGUE);
-        Log.Info($"[DungeonSolitaire] WireAlly: '{ally.Name}' DialogResRef='{ally.DialogResRef}' OnDialogueScript='{onDialogue}'.");
+        Log.Info($"[DungeonSolitaire] WireAlly: '{ally.Name}' OnDialogueScript='{onDialogue}'.");
     }
 
-    // Per-column conversation handlers. Distinct script names (rather than script
-    // parameters) keep the .dlg portable — no module here uses dialog ScriptParams.
-    [ScriptHandler("ds_atkc1")] public ScriptHandleResult ColCond1(CallInfo i) => ColumnCondition(i, 0);
-    [ScriptHandler("ds_atkc2")] public ScriptHandleResult ColCond2(CallInfo i) => ColumnCondition(i, 1);
-    [ScriptHandler("ds_atkc3")] public ScriptHandleResult ColCond3(CallInfo i) => ColumnCondition(i, 2);
-    [ScriptHandler("ds_atkc4")] public ScriptHandleResult ColCond4(CallInfo i) => ColumnCondition(i, 3);
-    [ScriptHandler("ds_atkc5")] public ScriptHandleResult ColCond5(CallInfo i) => ColumnCondition(i, 4);
-
-    // Entry StartingConditional: runs first (OBJECT_SELF = the clicked ally), before the
-    // entry text renders, so it seeds every ds_attack token from the actual ally + columns.
-    // Always returns True so the entry (and its "Hold — not this one" reply) shows.
-    [ScriptHandler("ds_atkentry")]
-    public ScriptHandleResult AttackEntry(CallInfo info)
+    [ScriptHandler(DsConfig.AllyClickScript)]
+    public void AllyClicked(CallInfo info)
     {
-        if (_session is { IsAlive: true })
-            _session.RefreshAttackDialogTokens(info.ObjectSelf as NwCreature);
-        return ScriptHandleResult.True;
+        // GetLastSpeaker is the clicker. The IsPC gate keeps overheard SpeakStrings
+        // (nMatch == -1, no speaker PC) from firing it.
+        uint speaker = NWScript.GetLastSpeaker();
+        NwPlayer? pc = speaker.ToNwObject<NwCreature>()?.ControllingPlayer;
+        if (pc == null || NWScript.GetIsPC(speaker) == 0) return;
+        if (info.ObjectSelf is not NwCreature ally) return;
+
+        if (_session is not { IsAlive: true })
+        {
+            pc.SendServerMessage("Pull the New Game lever to start a game of Dungeon Solitaire.", ColorConstants.Orange);
+            return;
+        }
+        Log.Info($"[DungeonSolitaire] ally click: {pc.PlayerName} -> '{ally.Name}'");
+        _session.OnAllyClicked(pc, ally);   // opens the clicker's table, selects for the active player
     }
-
-    [ScriptHandler("ds_atk1")] public void ColDo1(CallInfo i) => ColumnChosen(i, 0);
-    [ScriptHandler("ds_atk2")] public void ColDo2(CallInfo i) => ColumnChosen(i, 1);
-    [ScriptHandler("ds_atk3")] public void ColDo3(CallInfo i) => ColumnChosen(i, 2);
-    [ScriptHandler("ds_atk4")] public void ColDo4(CallInfo i) => ColumnChosen(i, 3);
-    [ScriptHandler("ds_atk5")] public void ColDo5(CallInfo i) => ColumnChosen(i, 4);
-
-    private ScriptHandleResult ColumnCondition(CallInfo info, int col0)
-    {
-        ScriptHandleResult r = EvalColumnCondition(info, col0);
-        Log.Info($"[DungeonSolitaire] ColumnCondition col={col0} -> {r}"); // DEBUG (round 2)
-        return r;
-    }
-
-    private ScriptHandleResult EvalColumnCondition(CallInfo info, int col0)
-    {
-        if (_session is not { IsAlive: true }) return ScriptHandleResult.False;
-        if (info.ObjectSelf is not NwCreature ally) return ScriptHandleResult.False;
-        if (!_session.IsAwaitingAlly || !_session.IsActivePlayerSpeaker()) return ScriptHandleResult.False;
-        Card? card = _session.CardForCreature(ally);
-        if (card == null || DsSession.IsInsteadOfAttack(card)) return ScriptHandleResult.False;
-        return _session.ColumnHasEnemies(col0) ? ScriptHandleResult.True : ScriptHandleResult.False;
-    }
-
-    private void ColumnChosen(CallInfo info, int col0)
-    {
-        Log.Info($"[DungeonSolitaire] ColumnChosen col={col0}"); // DEBUG (round 2)
-        if (_session is not { IsAlive: true } || info.ObjectSelf is not NwCreature ally) return;
-        _session.SubmitAttack(ally, col0);
-    }
-
-    [ScriptHandler("ds_atkaoe")]
-    public ScriptHandleResult UnleashAvailable(CallInfo info)
-    {
-        if (_session is not { IsAlive: true }) return ScriptHandleResult.False;
-        if (info.ObjectSelf is not NwCreature ally) return ScriptHandleResult.False;
-        if (!_session.IsAwaitingAlly || !_session.IsActivePlayerSpeaker()) return ScriptHandleResult.False;
-        Card? card = _session.CardForCreature(ally);
-        return card != null && DsSession.IsInsteadOfAttack(card) ? ScriptHandleResult.True : ScriptHandleResult.False;
-    }
-
-    [ScriptHandler("ds_atkaoedo")]
-    public void UnleashChosen(CallInfo info)
-    {
-        if (_session is not { IsAlive: true } || info.ObjectSelf is not NwCreature ally) return;
-        _session.SubmitUnleash(ally);
-    }
-
-    // ── Secondary-choice popup (ds_choice) ───────────────────────────────────────
-    // Spoken by the session's invisible narrator and started privately for the active
-    // player, so these gate on the live session rather than the ally-click _speaker.
-    // Condition scripts ds_chc0..9 enable option slots; ds_chcnext enables paging.
-    // Action scripts ds_chs0..9 submit a choice; ds_chnext pages; ds_chend re-pops on abort.
-    [ScriptHandler("ds_chc0")] public ScriptHandleResult Chc0(CallInfo i) => SlotCond(0);
-    [ScriptHandler("ds_chc1")] public ScriptHandleResult Chc1(CallInfo i) => SlotCond(1);
-    [ScriptHandler("ds_chc2")] public ScriptHandleResult Chc2(CallInfo i) => SlotCond(2);
-    [ScriptHandler("ds_chc3")] public ScriptHandleResult Chc3(CallInfo i) => SlotCond(3);
-    [ScriptHandler("ds_chc4")] public ScriptHandleResult Chc4(CallInfo i) => SlotCond(4);
-    [ScriptHandler("ds_chc5")] public ScriptHandleResult Chc5(CallInfo i) => SlotCond(5);
-    [ScriptHandler("ds_chc6")] public ScriptHandleResult Chc6(CallInfo i) => SlotCond(6);
-    [ScriptHandler("ds_chc7")] public ScriptHandleResult Chc7(CallInfo i) => SlotCond(7);
-    [ScriptHandler("ds_chc8")] public ScriptHandleResult Chc8(CallInfo i) => SlotCond(8);
-    [ScriptHandler("ds_chc9")] public ScriptHandleResult Chc9(CallInfo i) => SlotCond(9);
-
-    [ScriptHandler("ds_chcnext")]
-    public ScriptHandleResult ChcNext(CallInfo i)
-        => _session is { IsAlive: true } && _session.ChoiceHasNextPage()
-            ? ScriptHandleResult.True : ScriptHandleResult.False;
-
-    [ScriptHandler("ds_chs0")] public void Chs0(CallInfo i) => _session?.SubmitChoiceSlot(0);
-    [ScriptHandler("ds_chs1")] public void Chs1(CallInfo i) => _session?.SubmitChoiceSlot(1);
-    [ScriptHandler("ds_chs2")] public void Chs2(CallInfo i) => _session?.SubmitChoiceSlot(2);
-    [ScriptHandler("ds_chs3")] public void Chs3(CallInfo i) => _session?.SubmitChoiceSlot(3);
-    [ScriptHandler("ds_chs4")] public void Chs4(CallInfo i) => _session?.SubmitChoiceSlot(4);
-    [ScriptHandler("ds_chs5")] public void Chs5(CallInfo i) => _session?.SubmitChoiceSlot(5);
-    [ScriptHandler("ds_chs6")] public void Chs6(CallInfo i) => _session?.SubmitChoiceSlot(6);
-    [ScriptHandler("ds_chs7")] public void Chs7(CallInfo i) => _session?.SubmitChoiceSlot(7);
-    [ScriptHandler("ds_chs8")] public void Chs8(CallInfo i) => _session?.SubmitChoiceSlot(8);
-    [ScriptHandler("ds_chs9")] public void Chs9(CallInfo i) => _session?.SubmitChoiceSlot(9);
-
-    [ScriptHandler("ds_chnext")] public void ChNext(CallInfo i) => _session?.NextChoicePage();
-    [ScriptHandler("ds_chend")]  public void ChEnd(CallInfo i)  => _session?.OnChoiceConversationEnded();
-
-    private ScriptHandleResult SlotCond(int slot)
-        => _session is { IsAlive: true } && _session.ChoiceSlotActive(slot)
-            ? ScriptHandleResult.True : ScriptHandleResult.False;
 }

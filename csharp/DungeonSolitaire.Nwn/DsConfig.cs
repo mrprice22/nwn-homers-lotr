@@ -26,40 +26,25 @@ internal static class DsConfig
     public const int RowCount = 4;
     public static string ColumnRowTag(int col0, int row0) => $"DS_C{col0 + 1}_R{row0 + 1}";
 
-    /// <summary>Conversation resref opened on an ally NPC to pick a target column.</summary>
-    public const string AttackDialog = "ds_attack";
+    // ── NUI card table (DsTableWindow) ───────────────────────────────────────
+    /// <summary>NUI window id of the card table — the game's primary interface.</summary>
+    public const string TableWindowId = "ds_table";
 
-    /// <summary>Conversation resref popped for secondary mid-turn choices (discard, pick target, effect order, …).</summary>
-    public const string ChoiceDialog = "ds_choice";
-
-    // ── Attack-dialog custom tokens (set via NWScript.SetCustomToken before opening ds_attack) ──
     /// <summary>
-    /// First column-name token; column <c>col0</c> uses <c>ColumnNameTokenBase + col0</c>
-    /// (5420..5424). Each holds the name of the front enemy that column's reply will strike.
-    /// Kept clear of the ds_choice token range (5400..5411).
+    /// OnConversation script installed on hand allies. There is no .nss: DsManager handles
+    /// it with an Anvil [ScriptHandler], so clicking an ally in the world opens the card
+    /// table with that ally selected instead of starting a conversation.
     /// </summary>
-    public const int ColumnNameTokenBase = 5420;
+    public const string AllyClickScript = "ds_ally_click";
 
-    /// <summary>Per-column front-enemy detail token; column <c>col0</c> uses
-    /// <c>ColumnDetailTokenBase + col0</c> (5430..5434). Holds "(if survives: …)/(if dies: …)".</summary>
-    public const int ColumnDetailTokenBase = 5430;
+    /// <summary>Portrait size suffix appended to an object's base portrait resref (h/l/m/s/t).</summary>
+    public const string PortraitSize = "l";
 
-    /// <summary>Token (5440) holding the chosen ally's attack-effect description (no effect name),
-    /// shown in the ds_attack entry prompt.</summary>
-    public const int AttackEffectToken = 5440;
+    /// <summary>Engine log lines kept in the card table's log pane (newest last).</summary>
+    public const int LogLines = 6;
 
-    // ── Choice-popup custom tokens (set via NWScript.SetCustomToken before each popup) ──
-    /// <summary>Custom token holding the choice prompt text (the entry node shows &lt;CUSTOM5400&gt;).</summary>
-    public const int ChoicePromptToken = 5400;
-    /// <summary>First option slot token; slot i uses ChoiceOptionTokenBase + i (5401..5410).</summary>
-    public const int ChoiceOptionTokenBase = 5401;
-    /// <summary>Token for the "next page" reply label (&lt;CUSTOM5411&gt;).</summary>
-    public const int ChoiceNextPageToken = 5411;
-    /// <summary>Option slots shown per page in the choice menu.</summary>
-    public const int ChoicePageSize = 10;
-
-    /// <summary>Seconds to wait before re-opening a choice popup the player closed without answering.</summary>
-    public const double ChoiceReopenDelay = 3.0;
+    public const float TableWidth = 1080f;
+    public const float TableHeight = 800f;
 
     // ── Timing (seconds) — ported from the Godot front-end ───────────────────
     public const double LungeSeconds          = 0.30; // ally moves onto the target column

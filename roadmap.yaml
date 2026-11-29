@@ -8728,6 +8728,8 @@ ideas:
         status: open
         kind: uat
         tester: "any"
+    uat_credits:
+      - player: "ray39706"
     comments:
       - author: "Sync Bot"
         date: "2026-09-14"
@@ -8747,6 +8749,18 @@ ideas:
       - author: "Sync Bot"
         date: "2026-11-15"
         text: "Discord — HomelessSon in Card Mennard carrying Elrond's blade (https://discord.com/channels/514343293761486848/1546974113938149508):\n\nWiki should be in sync now at least, it didn't refresh until 3am on 10/31, but will look into 2 diff swords dropping.."
+      - author: "Sync Bot"
+        date: "2026-11-19"
+        text: "Discord — Rajmund in Card Mennard carrying Elrond's blade (https://discord.com/channels/514343293761486848/1546974113938149508):\n\nCard Mennard (the gate keeper in Edoras) dropped Rohirrim  longsword of the Elite at fist kill, and after respawn he dropped another."
+      - author: "Sync Bot"
+        date: "2026-11-19"
+        text: "Discord — Rajmund in Card Mennard carrying Elrond's blade (https://discord.com/channels/514343293761486848/1546974113938149508):\n\nWiki states he drops the above mentioned sword. Also, wiki does not list blade of the golden hall in the accessible items"
+      - author: "Sync Bot"
+        date: "2026-11-19"
+        text: "Discord — Rajmund in Card Mennard carrying Elrond's blade (https://discord.com/channels/514343293761486848/1546974113938149508):\n\nNeither does aming inaccessible items"
+      - author: "Sync Bot"
+        date: "2026-11-19"
+        text: "Discord — HomelessSon in Card Mennard carrying Elrond's blade (https://discord.com/channels/514343293761486848/1546974113938149508):\n\nthanks for testing that out!!"
   - id: gwathdor-snakes
     title: "Gwathdor snakes"
     group: economy
@@ -9290,6 +9304,33 @@ ideas:
       - author: "Sync Bot"
         date: "2026-09-22"
         text: "Discord — HomelessSon in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nchecking it out during an unproductive meeting, HD edition on sale for $3.74 😄"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — HomelessSon in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\n\n\nImages:\n- https://img.homerslotr.com/discord/fc/fc7ed52d7aa12aa5f4ca803109b68e54.webp"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — Rajmund in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nOmg that is me lol"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — HomelessSon in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nsaw that in the meaningwave discord memes channel this morning 😄"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — Rajmund in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nAnd that is heroes of might and magic 3"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — HomelessSon in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nyeah i only played it for a few days but was enough for me to recognize it"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — Rajmund in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nDid you like it?"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — HomelessSon in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nyea, very much like master of magic, except you need a hero to accompany your troops in overland looks like. I just dropped into a basic game and started as gnolls, I didnt see any option for choosing race or like spell book picks or stuff like that but was cool. I like the retro MoM graphics better though 😄 .. last time I had jury duty I played so much MoM using dosbox on my phone 🙂"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — Rajmund in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nMoM is a masterpiece"
+      - author: "Sync Bot"
+        date: "2026-11-20"
+        text: "Discord — Rajmund in First Person Shooter HomersLotR (https://discord.com/channels/514343293761486848/1546554020863283281):\n\nTry HoMM 1 or King's Bounty (the first one from dos). They both have that retro feeling"
   - id: the-trans-banker-of-bree
     title: "The trans banker of Bree"
     group: banking
@@ -11948,6 +11989,54 @@ ideas:
         status: open
         kind: uat
         tester: "admin"
+  - id: ds-nui-card-table
+    title: "Dungeon Solitaire: play from an NUI card table instead of conversations"
+    group: qol
+    status: implemented
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
+    docs: none
+    notes: "<div>Dungeon Solitaire now has a proper <b>card table</b>. Pulling the lever opens a window that shows the whole board: five columns of foes with their portraits, and your hand of allies. Click any card to read its full text. Pick an ally (in the window, or by clicking it in the room), see what a strike on each column would hit, then press <b>Strike</b> or <b>Unleash</b>. Decisions that cards ask for (discards, graveyard picks, effect order) appear as a list in the same window, with no more paging through conversations. Other players in the room can open a read-only copy to watch. <b>New game</b> is a two-click button on the table, so a stray lever pull no longer throws away a game.</div>"
+    impl_notes: "<div>Replaces the ds_attack/ds_choice conversations (custom tokens 5400-5440, the ds_atk*/ds_ch* [ScriptHandler]s, the paged popup with re-pop on close, and the DS_SpawnIn narrator speaker) and the reliance on examining card creatures. New: <b>csharp/DungeonSolitaire.Nwn/DsTableWindow.cs</b> (Anvil NUI, window id ds_table; bind writes diffed per viewer) and <b>TableSnapshot.cs</b> (an immutable capture, taken only where the engine is parked: Start, SelectAlly, paced EffectActivated, turn end, secondary choice. The window never reads live engine collections). Actions (Strike/Unleash/SubmitChoice) re-check the active player, an in-flight flag, and that PendingInput is the same InputRequest reference as the snapshot. Face-down cards send no real text to the client.</div><div><br></div><div>Portraits: each card shows its mapped creature's portrait (learned from the creature's PortraitResRef at spawn, 'l' size, cropped to the 128x200 art region). The card back is the stock po_shadow_l. There is no hak and no NWSync. World click: allies' OnConversation slot runs ds_ally_click (a [ScriptHandler], no .nss), and DialogResRef is empty. Module side: deleted ds_attack.dlg, ds_choice.dlg and ds_ally_conv.nss, cleared Conversation=ds_attack on the 40 ds_*.utc card blueprints, trimmed gen_gff.py to the statue only, and rewrote the DS_HowToPlay sign. Deploy: the plugin DLLs go into the dev realm's anvil/Plugins/DungeonSolitaire.Nwn (the same assembly carries ServerRestartManager), then a module repack. Both load on the next reboot-on-empty.</div>"
+    manual_steps:
+      - step: "Pull the New Game lever: the Dungeon Solitaire card table opens with 5 columns (portraits on face-up cards, the red Shadow card back on face-down ones), your hand list, a status row and a gold prompt. Portraits are not stretched or showing a brown strip at the bottom."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Click an enemy card (its portrait or its name): its full text appears in the detail pane and wraps. Click a face-down card: only the card-back text shows, never the hidden card's name."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Click an ally in the hand list: it highlights, the Strike buttons enable only over columns that still have foes, and the detail pane lists what a strike on each column would hit (if it survives / if it dies)."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Press Strike: the 3D ally walks over, the damage lands, and the table updates. Double-clicking Strike does not spend two allies."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "With an InsteadOfAttack ally (e.g. one marked [Unleash] in the hand list): Unleash appears, Strike stays disabled, and Unleash resolves its power."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Trigger a secondary choice (discard, graveyard pick or effect order): the options appear as a list on the table with no paging, '?' shows a card option's text, and picking one resolves it. Close the table mid-choice; it reopens at the next choice, or when you pull the lever."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Click an ally creature in the room (not the window): the table opens if it was closed and that ally is selected. RISK: this relies on the click firing OnConversation with an empty DialogResRef. If nothing happens, the server log has no 'ally click' line."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "A second character enters area017 and pulls the lever during the game: they get a read-only table (every button disabled except Close) and their card clicks show detail only to them."
+        status: open
+        kind: uat
+        tester: "2 players"
+      - step: "Finish a game (win or loss): the banner shows the score, and DS_HighScore records it. New game asks for a second click, then restarts. Leave the area for 30+ seconds: the board clears and every table closes."
+        status: open
+        kind: uat
+        tester: "any"
   - id: wiki-season-trends
     title: "Wiki: Season Trends page comparing every season week by week"
     group: wiki-tools

@@ -13,6 +13,10 @@ namespace DungeonSolitaire.Nwn;
 /// <see cref="MainThreadDispatcher"/>, where they drive the board, VFX, and the
 /// effect-pacing / input handshake. This mirrors the Godot front-end's
 /// worker-thread + CallDeferred model.
+///
+/// The player-facing interface is the NUI card table (<see cref="DsTableWindow"/>), rendered
+/// from a <see cref="TableSnapshot"/> captured at each point the engine is provably parked.
+/// The 3D board (creatures, VFX, burial march) is the spectacle alongside it.
 /// </summary>
 internal sealed class DsSession : IGameEventListener
 {
@@ -29,13 +33,13 @@ internal sealed class DsSession : IGameEventListener
     private GameEngine _engine = null!;
     private Thread? _thread;
     private volatile bool _alive;
-    private int? _pendingColumn;   // column stashed by the attack conversation, consumed on the next SelectColumn
+    private int? _pendingColumn;   // column stashed by Strike, consumed on the next SelectColumn
     private bool _recorded;        // guards one-time high-score recording at game over
-    private int _choicePage;       // current page of the secondary-choice popup menu
-    private NwPlaceable? _narrator; // floor-paint placeable (DS_SpawnIn) used as the narrator
+    private readonly DsTableWindow _table;
+    private readonly System.Action _onRestartRequested;
 
     public DsSession(NwPlayer activePlayer, BoardView board, MainThreadDispatcher dispatcher,
-                     HighScoreStore scores, System.Action onEnded)
+                     HighScoreStore scores, System.Action onEnded, System.Action onRestartRequested)
     {
         ActivePlayer = activePlayer;
         ActivePlayerName = activePlayer.PlayerName;
@@ -43,6 +47,8 @@ internal sealed class DsSession : IGameEventListener
         _dispatcher = dispatcher;
         _scores = scores;
         _onEnded = onEnded;
+        _onRestartRequested = onRestartRequested;
+        _table = new DsTableWindow(this);
     }
 
     public bool IsAlive => _alive;
@@ -54,16 +60,15 @@ internal sealed class DsSession : IGameEventListener
         GameEventBus.Subscribe(this);
         Board.OnAllySpawned += OnAllyCreatureSpawned;
         Board.Sync(_engine);
+        _snapshot = TableSnapshot.Capture(_engine);   // engine thread not started yet: safe
 
-        // Locate the narrator placeable and relay the engine's GameLogger commentary
-        // through it as spoken talk. Start() runs on the main thread, so this is safe.
-        GetNarrator();
+        // Relay the engine's GameLogger commentary into the combat log and the table's log pane.
         GameLogger.Log = OnEngineLog;
 
         Announce($"{ActivePlayerName} sits down to a game of Dungeon Solitaire.");
-        MessageActive("Click one of your allies to send it into battle.");
-
         _alive = true;
+        _table.Open(ActivePlayer);
+
         _thread = new Thread(RunLoop) { IsBackground = true, Name = "DungeonSolitaireEngine" };
         _thread.Start();
     }
@@ -85,87 +90,91 @@ internal sealed class DsSession : IGameEventListener
     {
         if (!_alive && _thread == null) return;
         _alive = false;
-        GameLogger.Log = (_, _) => { };   // stop relaying engine logs before the narrator is destroyed
+        GameLogger.Log = (_, _) => { };   // stop relaying engine logs
         GameEventBus.Unsubscribe(this);
         Board.OnAllySpawned -= OnAllyCreatureSpawned;
         // Unblock the engine thread if it is parked on input or effect ack so it can exit.
         try { _engine?.SubmitInput(GameCommand.Confirm); } catch { /* not waiting */ }
         try { _engine?.AcknowledgeEffect(); } catch { /* not waiting */ }
         _thread = null;
-        _narrator = null; // DS_SpawnIn is a permanent area object — not destroyed
+        _table.Dispose();
         Board.Clear();
     }
 
-    // ── Attack flow (called on the main thread from DsManager's script handlers) ──
-    public bool IsAwaitingAlly => _engine?.PendingInput?.Type == InputType.SelectAlly;
+    // ── Card table state (main thread) ─────────────────────────────────────────
+    private TableSnapshot _snapshot = TableSnapshot.Empty;
+
+    /// <summary>The last table capture. The window renders only from this.</summary>
+    public TableSnapshot Snapshot => _snapshot;
+
+    /// <summary>The ally the active player has picked in the card table, awaiting a Strike/Unleash.</summary>
+    public Card? SelectedAlly { get; private set; }
+
+    /// <summary>True from the moment an input is submitted until the engine next asks for one,
+    /// so a double click can never submit twice and the table shows "the battle unfolds".</summary>
+    public bool InputInFlight { get; private set; }
+
+    public bool IsActive(NwPlayer p) => p.IsValid && ActivePlayer.IsValid && p == ActivePlayer;
+
+    /// <summary>Re-capture the table and re-render every viewer. Main thread, engine parked only.</summary>
+    private void Recapture()
+    {
+        _snapshot = TableSnapshot.Capture(_engine);
+        if (SelectedAlly != null && !_snapshot.Hand.Any(h => ReferenceEquals(h.Card, SelectedAlly)))
+            SelectedAlly = null;
+        _table.RenderAll();
+    }
+
+    /// <summary>Lever / world-click entry: open (or refresh) the table for any player in the area.</summary>
+    public void OpenTable(NwPlayer player, Card? detail = null) => _table.Open(player, detail);
+
+    /// <summary>
+    /// A player clicked an ally creature on the 3D board. Opens their table focused on that
+    /// card; for the active player it also selects it, exactly as clicking it in the hand would.
+    /// </summary>
+    public void OnAllyClicked(NwPlayer player, NwCreature creature)
+    {
+        Card? card = CardForCreature(creature);
+        _table.Open(player, card);
+        if (card != null && IsActive(player) && _snapshot.Hand.Any(h => ReferenceEquals(h.Card, card)))
+            SelectAlly(card);
+    }
 
     public Card? CardForCreature(NwCreature creature) => Board.ActorFor(creature)?.Card;
 
-    /// <summary>True if the creature backs a card currently in the player's hand — i.e. a selectable ally.</summary>
-    public bool IsHandAlly(NwCreature creature)
+    /// <summary>Is the engine parked on exactly the input the current snapshot shows?</summary>
+    private bool ParkedOnSnapshot(InputType? type = null)
     {
-        Card? card = CardForCreature(creature);
-        return card != null && _engine.Hand.cards.Contains(card);
+        InputRequest? live = _engine?.PendingInput;
+        return live != null && ReferenceEquals(live, _snapshot.Request) && (type == null || live.Type == type);
     }
 
-    public bool ColumnHasEnemies(int col)
-        => col >= 0 && col < _engine.EnemyColumns.Count && _engine.EnemyColumns[col].Count > 0;
-
-    /// <summary>The front (first still-alive) enemy of a column — the card an attack on it strikes.</summary>
-    public Card? ColumnFront(int col)
-        => col >= 0 && col < _engine.EnemyColumns.Count
-            ? _engine.EnemyColumns[col].FirstOrDefault(c => c.currentHealth > 0)
-            : null;
-
-    /// <summary>
-    /// Seed every ds_attack custom token from the clicked <paramref name="ally"/> and the
-    /// current columns: the attack-effect description (AttackEffectToken), and per column the
-    /// front-enemy name (ColumnNameTokenBase + col) and its survivor/death detail
-    /// (ColumnDetailTokenBase + col). Called from the dialog's StartingConditional
-    /// (ds_atkentry) with OBJECT_SELF = the ally, before the entry text renders. Empty
-    /// columns / absent effects produce blank tokens.
-    /// </summary>
-    public void RefreshAttackDialogTokens(NwCreature? ally)
+    /// <summary>Select (or with null, clear) the active player's ally. Caller has checked IsActive.</summary>
+    public void SelectAlly(Card? card)
     {
-        Card? allyCard = ally != null ? CardForCreature(ally) : null;
-        NWScript.SetCustomToken(DsConfig.AttackEffectToken, EffectDesc(allyCard?.attackEffect));
-        for (int col = 0; col < DsConfig.ColumnCount; col++)
-        {
-            Card? front = ColumnFront(col);
-            NWScript.SetCustomToken(DsConfig.ColumnNameTokenBase + col, front?.name ?? "");
-            NWScript.SetCustomToken(DsConfig.ColumnDetailTokenBase + col, BuildEnemyDetail(front));
-        }
-    }
-
-    // Trailing space so the entry prompt reads "...<desc>. Which target..." with no run-on.
-    private static string EffectDesc(Effect? e)
-        => string.IsNullOrWhiteSpace(e?.description) ? "" : e!.description.Trim() + " ";
-
-    /// <summary>"(if survives: …)" and/or "(if dies: …)" for an enemy's conditional effects.</summary>
-    private static string BuildEnemyDetail(Card? enemy)
-    {
-        if (enemy == null) return "";
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(enemy.survivorEffect?.description))
-            parts.Add($"(if survives: {enemy.survivorEffect!.description})");
-        if (!string.IsNullOrWhiteSpace(enemy.deathEffect?.description))
-            parts.Add($"(if dies: {enemy.deathEffect!.description})");
-        return string.Join(" ", parts);
+        if (card != null && !_snapshot.Hand.Any(h => ReferenceEquals(h.Card, card))) return;
+        SelectedAlly = card;
+        _table.RenderAll();
     }
 
     public static bool IsInsteadOfAttack(Card card)
         => card.attackEffect?.triggerWhen == TriggerWhen.InsteadOfAttack;
 
-    public void SubmitAttack(NwCreature ally, int col)
+    /// <summary>Card table "Strike N": the selected ally attacks column <paramref name="col"/>.</summary>
+    public void Strike(NwPlayer player, int col)
     {
-        if (!IsAwaitingAlly) return;
-        Card? card = CardForCreature(ally);
-        if (card == null) return;
-        int idx = _engine.Hand.cards.IndexOf(card);
+        Card? card = SelectedAlly;
+        if (!IsActive(player) || InputInFlight || card == null || IsInsteadOfAttack(card)) return;
+        if (col < 0 || col >= DsConfig.ColumnCount || !_snapshot.ColumnHasEnemies(col)) return;
+        if (!ParkedOnSnapshot(InputType.SelectAlly)) return;
+        int idx = _engine.Hand.cards.IndexOf(card);   // engine parked on SelectAlly: safe
         if (idx < 0) return;
 
+        InputInFlight = true;
+        SelectedAlly = null;
         _pendingColumn = col;                       // consumed by the upcoming SelectColumn request
-        CardActor? actor = Board.ActorFor(ally);
+        Board.Actors.TryGetValue(card, out CardActor? actor);
+        _table.RenderAll();
         _dispatcher.Enqueue(async () =>
         {
             if (actor != null) await Board.AnimateAttack(actor, col, _engine);
@@ -173,17 +182,37 @@ internal sealed class DsSession : IGameEventListener
         });
     }
 
-    public void SubmitUnleash(NwCreature ally)
+    /// <summary>Card table "Unleash": the selected InsteadOfAttack ally uses its power (no column).</summary>
+    public void Unleash(NwPlayer player)
     {
-        if (!IsAwaitingAlly) return;
-        Card? card = CardForCreature(ally);
-        if (card == null) return;
+        Card? card = SelectedAlly;
+        if (!IsActive(player) || InputInFlight || card == null || !IsInsteadOfAttack(card)) return;
+        if (!ParkedOnSnapshot(InputType.SelectAlly)) return;
         int idx = _engine.Hand.cards.IndexOf(card);
         if (idx < 0) return;
 
+        InputInFlight = true;
+        SelectedAlly = null;
         _pendingColumn = null;                      // InsteadOfAttack: engine skips column selection
+        _table.RenderAll();
         _dispatcher.Enqueue(() => _engine.SubmitInput(new GameCommand(idx)));
     }
+
+    /// <summary>Card table choice list: resolve the pending secondary choice with option <paramref name="index"/>.</summary>
+    public void SubmitChoice(NwPlayer player, int index)
+    {
+        if (!IsActive(player) || InputInFlight || !_snapshot.HasChoice) return;
+        if (index < 0 || index >= _snapshot.ChoiceLabels.Count) return;
+        if (!ParkedOnSnapshot() || !IsSecondaryChoice(_engine.PendingInput)) return;
+
+        InputInFlight = true;
+        _table.RenderAll();
+        _engine.SubmitInput(new GameCommand(index));
+    }
+
+    /// <summary>Card table "New game" (confirmed). DsManager tears this session down and starts
+    /// a fresh one, so it is deferred off the NUI event that asked for it.</summary>
+    public void RequestRestart() => _dispatcher.Enqueue(_onRestartRequested);
 
     // ── Engine events (raised on the background thread) ──────────────────────────
     public void OnGameEvent(GameEvent e)
@@ -203,6 +232,7 @@ internal sealed class DsSession : IGameEventListener
                     {
                         // Safe to read engine state: it is blocked awaiting this effect's ack.
                         Board.Sync(_engine);
+                        Recapture();
                         PlayEffectVfx(src, fx);
                         await NwTask.Delay(TimeSpan.FromSeconds(DsConfig.EffectActivatedPause));
                         _engine.AcknowledgeEffect();
@@ -255,13 +285,12 @@ internal sealed class DsSession : IGameEventListener
         {
             case InputType.SelectAlly:
                 // Engine is blocked here — safe to reconcile the board to the new turn's state.
-                // Resolved by the player left-clicking an ally NPC, which opens ds_attack
-                // natively (ds_ally_conv OnConversation + DialogResRef). The dialog's
-                // StartingConditional (ds_atkentry) seeds the reply tokens from the clicked ally.
+                // Resolved in the card table: pick an ally, then Strike a column (or Unleash).
                 _dispatcher.Enqueue(() =>
                 {
                     Board.Sync(_engine);
-                    MessageActive("Click one of your allies to send it into battle.");
+                    InputInFlight = false;
+                    Recapture();
                 });
                 break;
 
@@ -280,6 +309,7 @@ internal sealed class DsSession : IGameEventListener
                 {
                     Board.Sync(_engine);                       // engine blocked here — safe snapshot
                     Board.MarchPendingToGraveyard();           // dead enemies + spent ally run to the pile
+                    Recapture();
                     bool over = _engine.IsWin || _engine.IsLoss;
                     if (over && !_recorded)
                     {
@@ -296,33 +326,33 @@ internal sealed class DsSession : IGameEventListener
 
             default:
                 // Secondary effect-driven choices (discard / pick target / effect order / yes-no):
-                // pop a conversation so the player decides, rather than auto-picking option 0.
-                // Engine is blocked here, so the request's option lists are safe to read.
-                _dispatcher.Enqueue(() => { _choicePage = 0; PromptCurrentChoice(); });
+                // shown as a list in the card table. Engine is blocked here, so the request's
+                // option lists are safe to read. The game cannot move on without an answer, so
+                // the active player's table is (re)opened if they had closed it.
+                _dispatcher.Enqueue(() =>
+                {
+                    InputInFlight = false;
+                    Recapture();
+                    if (ActivePlayer.IsValid && ActivePlayer.ControlledCreature?.Area == Board.Area)
+                        _table.Open(ActivePlayer);
+                });
                 break;
         }
     }
 
-    // ── Secondary-choice popup (called on the main thread) ───────────────────────
-    private static bool IsSecondaryChoice(InputRequest? req) => req != null && req.Type is
+    // ── Secondary-choice helpers (used by TableSnapshot) ─────────────────────────
+    public static bool IsSecondaryChoice(InputRequest? req) => req != null && req.Type is
         InputType.SelectCardFromHand or InputType.SelectCardFromGraveyard or
         InputType.SelectEnemy or InputType.SelectEffect or InputType.SelectChoice;
 
-    private static int OptionCount(InputRequest req) => req.Type switch
-    {
-        InputType.SelectEffect => req.EffectOptions?.Count ?? 0,
-        InputType.SelectChoice => req.StringOptions?.Count ?? 0,
-        _                      => req.CardOptions?.Count ?? 0,
-    };
-
-    private static List<string> OptionLabels(InputRequest req)
+    public static List<string> OptionLabels(InputRequest req)
     {
         var labels = new List<string>();
         switch (req.Type)
         {
             case InputType.SelectEffect:
                 foreach (CardEffect ce in req.EffectOptions ?? new List<CardEffect>())
-                    labels.Add($"{ce.effect.name}  — {ce.card.name}");
+                    labels.Add($"{ce.effect.name} - {ce.card.name}");
                 break;
             case InputType.SelectChoice:
                 labels.AddRange(req.StringOptions ?? new List<string>());
@@ -330,116 +360,10 @@ internal sealed class DsSession : IGameEventListener
             default:
                 bool asEnemy = req.ShowCardsAsEnemies || req.Type == InputType.SelectEnemy;
                 foreach (Card c in req.CardOptions ?? new List<Card>())
-                    labels.Add(CardCreatureMap.ChoiceLabel(c, asEnemy));
+                    labels.Add(CardCreatureMap.PlainLabel(c, asEnemy));
                 break;
         }
         return labels;
-    }
-
-    /// <summary>Open (or re-open) the choice popup for whatever secondary input the engine is awaiting.</summary>
-    private void PromptCurrentChoice()
-    {
-        InputRequest? req = _engine?.PendingInput;
-        if (!IsSecondaryChoice(req) || !ActivePlayer.IsValid
-            || ActivePlayer.ControlledCreature is not { IsValid: true } pc) return;
-
-        int count = OptionCount(req!);
-        int pages = Math.Max(1, (count + DsConfig.ChoicePageSize - 1) / DsConfig.ChoicePageSize);
-        if (_choicePage >= pages) _choicePage = 0;
-
-        RefreshChoiceTokens(req!);
-
-        NwGameObject? speaker = GetNarrator();
-        if (speaker == null) { Log.Warn("[DungeonSolitaire] narrator (DS_SpawnIn) not found — choice menu unavailable"); return; }
-        ActivePlayer.ActionStartConversation(speaker, DsConfig.ChoiceDialog, true, false);
-    }
-
-    /// <summary>Set the prompt / per-slot / next-page custom tokens for the current page.</summary>
-    private void RefreshChoiceTokens(InputRequest req)
-    {
-        List<string> labels = OptionLabels(req);
-        int start = _choicePage * DsConfig.ChoicePageSize;
-        NWScript.SetCustomToken(DsConfig.ChoicePromptToken,
-            string.IsNullOrWhiteSpace(req.Context) ? "Make a choice:" : req.Context);
-        for (int i = 0; i < DsConfig.ChoicePageSize; i++)
-        {
-            int abs = start + i;
-            string text = abs < labels.Count ? $"{abs + 1}. {labels[abs]}" : "";
-            NWScript.SetCustomToken(DsConfig.ChoiceOptionTokenBase + i, text);
-        }
-        bool hasNext = labels.Count > (_choicePage + 1) * DsConfig.ChoicePageSize;
-        NWScript.SetCustomToken(DsConfig.ChoiceNextPageToken, hasNext ? "(more options…)" : "");
-    }
-
-    /// <summary>
-    /// Returns the permanent narrator placeable (DS_SpawnIn floor paint in area017),
-    /// caching it after the first lookup. Sets its name to "The Dungeon" on first find.
-    /// </summary>
-    private NwPlaceable? GetNarrator()
-    {
-        if (_narrator is { IsValid: true }) return _narrator;
-        _narrator = NwObject.FindObjectsWithTag<NwPlaceable>("DS_SpawnIn").FirstOrDefault();
-        if (_narrator != null) _narrator.Name = "The Dungeon";
-        return _narrator;
-    }
-
-    // ── Choice handshake (called on the main thread from DsManager's ds_ch* handlers) ──
-    /// <summary>True while the engine is blocked awaiting a secondary choice.</summary>
-    public bool IsAwaitingChoice => IsSecondaryChoice(_engine?.PendingInput);
-
-    /// <summary>Is option <paramref name="slot"/> on the current page within range?</summary>
-    public bool ChoiceSlotActive(int slot)
-    {
-        InputRequest? req = _engine?.PendingInput;
-        return IsSecondaryChoice(req) && _choicePage * DsConfig.ChoicePageSize + slot < OptionCount(req!);
-    }
-
-    /// <summary>Are there more options beyond the current page?</summary>
-    public bool ChoiceHasNextPage()
-    {
-        InputRequest? req = _engine?.PendingInput;
-        return IsSecondaryChoice(req) && OptionCount(req!) > (_choicePage + 1) * DsConfig.ChoicePageSize;
-    }
-
-    /// <summary>Resolve the engine input with the option in the given on-screen slot.</summary>
-    public void SubmitChoiceSlot(int slot)
-    {
-        InputRequest? req = _engine?.PendingInput;
-        if (!IsSecondaryChoice(req)) return;
-        int abs = _choicePage * DsConfig.ChoicePageSize + slot;
-        if (abs < 0 || abs >= OptionCount(req!)) return;
-        _choicePage = 0;
-        _engine!.SubmitInput(new GameCommand(abs));
-    }
-
-    /// <summary>Advance the menu to the next page (the "more options" reply loops back to the entry).</summary>
-    public void NextChoicePage()
-    {
-        InputRequest? req = _engine?.PendingInput;
-        if (!IsSecondaryChoice(req)) return;
-        _choicePage++;
-        RefreshChoiceTokens(req!);   // entry redisplays after this handler returns; refresh now so it reads the new page
-    }
-
-    /// <summary>
-    /// Fired when the choice conversation closes (normal end or abort). If the engine is
-    /// still blocked on the very same request a few seconds later, the player closed it
-    /// without answering — re-open it. A real selection advances the engine (PendingInput
-    /// becomes a different request), so this is a no-op there.
-    /// </summary>
-    public void OnChoiceConversationEnded()
-    {
-        InputRequest? req = _engine?.PendingInput;
-        if (!IsSecondaryChoice(req)) return;
-        _dispatcher.Enqueue(async () =>
-        {
-            await NwTask.Delay(TimeSpan.FromSeconds(DsConfig.ChoiceReopenDelay));
-            if (_alive && ReferenceEquals(_engine?.PendingInput, req))
-            {
-                _choicePage = 0;
-                PromptCurrentChoice();
-            }
-        });
     }
 
     private void PlayEffectVfx(Card? source, string? effectName)
@@ -452,16 +376,6 @@ internal sealed class DsSession : IGameEventListener
 
     /// <summary>DsManager wires this to run per-ally diagnostics as each ally NPC spawns.</summary>
     public System.Action<NwCreature>? AllySpawnedHook { get; set; }
-
-    /// <summary>True when the PC currently in conversation (GetPCSpeaker) is the active
-    /// player — gates the ds_attack picker so a bystander clicking an ally can't drive the turn.</summary>
-    public bool IsActivePlayerSpeaker()
-    {
-        uint pc = NWScript.GetPCSpeaker();
-        return ActivePlayer.IsValid
-            && ActivePlayer.ControlledCreature is { IsValid: true } c
-            && c.ObjectId == pc;
-    }
 
     // ── Engine log relay (GameLogger.Log fires on the engine background thread) ──
     /// <summary>
@@ -486,17 +400,13 @@ internal sealed class DsSession : IGameEventListener
     private void LogToArea(string text, Color color)
     {
         if (!_alive) return;
+        _table.AppendLog(text, color);
         foreach (NwPlayer p in NwModule.Instance.Players)
             if (p.IsValid && p.ControlledCreature?.Area == Board.Area)
                 p.SendServerMessage(text, color);
     }
 
     // ── Messaging ───────────────────────────────────────────────────────────────
-    private void MessageActive(string msg)
-    {
-        if (ActivePlayer.IsValid) ActivePlayer.SendServerMessage(msg, ColorConstants.Lime);
-    }
-
     private void Announce(string msg)
     {
         foreach (NwPlayer p in NwModule.Instance.Players)
