@@ -12078,18 +12078,36 @@ ideas:
     title: "Wiki: season switcher in every page header"
     group: wiki-tools
     epic: season3-launch
-    status: confirmed
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
-    notes: "<div>Every wiki page gets a <b>Season</b> menu in the header to jump to the same page on another season's wiki, no typing addresses.</div>"
-    impl_notes: "nwn_manager htmlgen/chrome.py: a 'Season N ▾' dropdown next to the brand (:457) or after _custom_manual_dropdowns (:486), built from the seasons registry: one row per season with a badge (Live / Still open / Archived / Test realm), current season marked and not a link. Links are ABSOLUTE: wiki_url + the current page's path (PageCtx knows it); deep_link false -&gt; link to the root. Add the registry rows to SiteChrome (+to_dict/from_dict, so the nwn-wiki-activity subprocess renders the same header). Generate a 404.html ('This page does not exist in Season N' + link home + the switcher) and add not_found_handling: \"404-page\" to dev's wrangler.jsonc assets block (S3 inherits it at promote; S2's copy is an admin step in s3-go-live). Root landing index.html (repo root, hand-written): add a seasons section inside a season-brand:ignore block. Verify with a targeted render of two pages at different depths, check absolute hrefs, and a SiteChrome round-trip. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    date: "2026-11-29"
+    commit: 2ef96aeead4
+    docs: none
+    notes: "<div>Every wiki page now has a <b>Season</b> menu in the header. Pick a season and you land on the same page on that season's wiki (archived seasons open at their home page). A page that does not exist on this season shows a not-found page that offers it on the others.</div>"
+    impl_notes: "nwn_manager htmlgen/chrome.py: a 'Season N ▾' dropdown next to the brand (:457) or after _custom_manual_dropdowns (:486), built from the seasons registry: one row per season with a badge (Live / Still open / Archived / Test realm), current season marked and not a link. Links are ABSOLUTE: wiki_url + the current page's path (PageCtx knows it); deep_link false -&gt; link to the root. Add the registry rows to SiteChrome (+to_dict/from_dict, so the nwn-wiki-activity subprocess renders the same header). Generate a 404.html ('This page does not exist in Season N' + link home + the switcher) and add not_found_handling: \"404-page\" to dev's wrangler.jsonc assets block (S3 inherits it at promote; S2's copy is an admin step in s3-go-live). Root landing index.html (repo root, hand-written): add a seasons section inside a season-brand:ignore block. Verify with a targeted render of two pages at different depths, check absolute hrefs, and a SiteChrome round-trip. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><b>Shipped 2026-11-29</b> — nwn_manager <code>e006a6b</code> (pushed), dev <code>2ef96aeead4</code>.</div><ul><li><b>Which entry is 'this' wiki:</b> the build's --base-url is matched against each entry's wiki_url (host case and trailing slash ignored); new <code>--season-current NUM|test</code> overrides. The dev refresh passes it only when <code>WIKI_SEASON_CURRENT</code> is set in server.env (not hard-coded, since S3 inherits the script). No match, or fewer than 2 entries with a wiki_url = no switcher and no 404.html.</li><li>nwn_manager: <code>seasons.py</code> ROLE_BADGES / resolve_current() / switcher_rows(); <code>state._SEASON_SWITCHER</code>; <code>SiteChrome.seasons</code> (.chrome.json format 4); <code>chrome._season_switcher()</code> is the first .nav-dropdown in the nav (reuses existing JS/CSS, focusable label, opens on :focus-within); absolute links (wiki_url + page path, index.html collapsed, deep_link false = root) with data-season-base/data-season-deep; <code>site.js initSeasonLinks()</code> re-points links after in-place navigation and on the 404 page; new <code>render/not_found.py</code> writes 404.html with &lt;base href&gt;; every cross-realm block wrapped in season-brand:ignore.</li><li>Dev: <code>wrangler.jsonc</code> assets.not_found_handling = 404-page; <code>index.html</code> gets a <code>&lt;!-- nwn-wiki:seasons --&gt;</code> placeholder the build expands from the registry (deviation from the spec's hand-written list: a hand-written one would read 'Season 2 - Live' on S3 after promote).</li><li>Verified: import, --help, SiteChrome round-trip with seasons; targeted renders of index, areas/index, creatures/gandalf and 404 with the real seasons.json (S2 deep links to homerslotr.com, S1 to its root, Test realm current and unlinked); base-url/override matching cases; with no --seasons the pages are byte-identical to before; headless Firefox screenshots at 1200 and 390 px; site.js compiles under gjs; wrangler.jsonc parses; season-brand dry-run and check_season_brand clean. No unpacked/ change, so no test-realm arm; lands at the next nightly refresh, and not_found_handling needs the dev worker's usual git-push build.</li></ul>"
     depends_on: ['wiki-season-registry']
     manual_steps:
       - step: "On dev.homerslotr.com open a creature page, use the Season menu to switch to Season 2: you land on the same creature there. Pick Season 1: you land on its home page. Open a made-up URL: the 404 page offers a way home."
         status: open
         kind: uat
         tester: "any"
+      - step: "UAT: on https://dev.homerslotr.com/ open any missing URL (e.g. /creatures/nope.html): the 404 page says the page does not exist in Test realm and links Season 2 at the same path on homerslotr.com."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: the Season menu works at phone width and from the keyboard (Tab to the Season label opens it), and Test realm shows as this wiki and is not clickable."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: the dev wiki home page shows an Every season's wiki list."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "At s3-go-live: add \"not_found_handling\": \"404-page\" to the assets block of _s2's wrangler.jsonc (S3 inherits it from dev at promote), and update seasons.json - add S3 as live, set S2 to archive-running with an end date."
+        status: open
+        kind: admin
   - id: wiki-hof-frozen-snapshots
     title: "Wiki: frozen Hall of Fame snapshots (Season 2 standings at Season 3 launch)"
     group: wiki-tools
