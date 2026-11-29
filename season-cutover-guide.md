@@ -947,6 +947,13 @@ failed.
 
    Repack and deploy both modules.
 
+   **Update the season registry** — dev's `seasons.json` (repo root), which every
+   realm's wiki build reads by absolute path (`--seasons`): add season N+1 as
+   `role: live` with its `launch` date and `wiki_url` `https://homerslotr.com/`,
+   and set season N to `role: archive-running` with `end` = the go-live date and
+   `wiki_url` `https://season<N>.homerslotr.com/`. Commit it in dev. Season Trends
+   and the season switcher pick it up at each realm's next wiki build.
+
 5. **Re-seed what genuinely needs it.**
    - The admin whitelist and house records are **not** touched — `admindb` is a
      shared symlink (§2). Only run `bin/seed-admindb.sh` if *adding* an admin.
@@ -1109,7 +1116,12 @@ Once `_s<N>` is consistently empty for a decent stretch:
    sign here that needed switching off; the notice now lives on the *archived*
    season's own board, which stops being reachable when its server stops. So no
    rebrand, repack or deploy is needed at Phase 3.
-5. **Delete the retired season's *ops* app-grid shortcuts** (its restart / stop /
+5. **Retire it in the season registry.** In dev's `seasons.json`, set season N to
+   `role: archived` and `deep_link: false` (its frozen wiki keeps no promise that
+   today's page paths exist, so the season switcher links its root). Keep its
+   `summary` path: that frozen file is the season's whole Season Trends history
+   once its run dir is cleaned.
+6. **Delete the retired season's *ops* app-grid shortcuts** (its restart / stop /
    monitor `.desktop` files) — the server they drove is gone (§6a). The combined
    all-realm monitor is **not** touched: it belongs to no season, and it stops
    showing the retired realm on its own once that container is gone. Leave the
@@ -1186,6 +1198,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] `SEASON_ROLE` flipped: N+1 → `live`, N → `archive`; both `SEASON_WIKI_URL`s updated
 - [ ] **No port edited on either side** — if you changed one, you followed v2 (§1)
 - [ ] `season-brand.py --apply` **and** `season-profile.py --apply` run in **both**; both repacked + deployed
+- [ ] Dev's `seasons.json`: season N+1 added as `live` (launch date), season N → `archive-running` (end date, `season<N>.` wiki URL); committed
 - [ ] `season-profile.py --check` in the new live season prints `dev_tools=off cheat_chest=off wipe_notice=off`
 - [ ] In game on the new live season: Donations Chest free of cheat gear, Ping Pong absent, no wipe warning at login
 - [ ] `roadmapdb` republished (Recent Updates sign)
@@ -1206,6 +1219,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] Season-N GitHub repo archived read-only (`gh repo archive`); its Workers Build disconnected
 - [ ] Retired season's ops + build app-grid shortcuts deleted (§6a); **dev's and the combined all-realm monitor left alone**
 - [ ] Frozen wiki confirmed serving at `season<N>.homerslotr.com`
+- [ ] Dev's `seasons.json`: season N → `archived`, `deep_link: false`; committed
 - [ ] Its slot recorded as free for season N+2
 
 ---

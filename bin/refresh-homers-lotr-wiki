@@ -146,15 +146,18 @@ else
 fi
 echo
 
-# Season Trends: every season compared week by week. The one page that reads
-# OTHER realms' data, read-only -- which seasons, and where their activity cache
-# and bestiary live, is season-trends.json, committed here. The build rewrites
-# each season's frozen summary under season-trends/ while its sources exist, and
-# reads it back once they are gone, so the summaries are published below with
-# the wiki. No config, no page.
+# Season registry: seasons.json names every realm (role, wiki URL, launch/end,
+# and where its activity cache and bestiary live). It feeds Season Trends --
+# every season compared week by week, the one page that reads OTHER realms'
+# data, read-only -- and the season switcher. Passed by ABSOLUTE path to dev's
+# copy so every realm's build reads the one file (season repos point at this
+# same path). The build rewrites each season's frozen summary under
+# season-trends/ (next to seasons.json) while its sources exist, and reads it
+# back once they are gone, so the summaries are published below with the wiki.
+# No registry, no page.
+SEASONS_JSON="$HOME/GIT/nwn_homers_lotr/seasons.json"
 TRENDS_ARGS=()
-[[ -f "$PROJECT/season-trends.json" ]] && \
-  TRENDS_ARGS=(--season-trends "$PROJECT/season-trends.json")
+[[ -f "$SEASONS_JSON" ]] && TRENDS_ARGS=(--seasons "$SEASONS_JSON")
 
 # The ~6min wiki build is the single heaviest recurring job on this box, and it
 # shares one spinning disk with the live game server. lowprio drops it into
@@ -203,6 +206,8 @@ if [[ $PUBLISH -eq 1 ]]; then
   # The frozen season summaries (see TRENDS_ARGS): an archived season's only
   # record once its run dir is cleaned, so they travel with the site.
   [[ -d "$PROJECT/season-trends" ]] && PUBPATHS+=(season-trends)
+  # seasons.json itself is NOT here: the build never writes it, it is
+  # hand-authored and committed with the change that edits it.
   git -C "$PROJECT" add -A -- "${PUBPATHS[@]}"
 
   if git -C "$PROJECT" diff --cached --quiet -- "${PUBPATHS[@]}"; then
