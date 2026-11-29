@@ -12243,19 +12243,19 @@ ideas:
     depends_on: ['s3-cutover-prep']
     manual_steps:
       - step: "SSD: create the S3 home + run dirs on /var/mnt/ssd250, add bind lines to /etc/fstab at the ORIGINAL paths (~/.local/share/Neverwinter Nights S3, ~/.local/state/nwnxee-homer-s3) next to S2's, mount, write the .nwn-volume-id markers (sudo)."
-        status: open
+        status: done
         kind: admin
       - step: "Seed the S3 home dir from S2's: hak/, tlk/, override/, the .ini files and settings.tml; run dir: settings.tml as a FILE and anvil/ as a real directory with the plugins (runbook section 5, steps 5a/5b)."
-        status: open
+        status: done
         kind: admin
       - step: "In _s3: bin/season-shared-dbs.sh --apply (before first boot), then bin/season-units.sh --install; verify mounts.conf lists the SSD mount units."
-        status: open
+        status: done
         kind: admin
       - step: "Cloudflare: create worker homers-lotr-wiki-s3 on the _s3 repo with season3.homerslotr.com, a KV namespace bound as STATUS, and the STATUS_TOKEN secret (matching SEASON_STATUS_PUSH_TOKEN in _s3 server.env.local)."
-        status: open
+        status: done
         kind: admin
       - step: "Delete Season 1's ops app-grid shortcuts and keep every nwn_homers_lotr_s1 unit disabled - S1 shares port 5121/8000 with S3."
-        status: open
+        status: done
         kind: admin
   - id: s3-promote
     title: "Season 3 cutover: promote dev to Season 3 and smoke-test it"
