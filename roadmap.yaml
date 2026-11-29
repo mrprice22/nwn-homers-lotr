@@ -11902,3 +11902,33 @@ ideas:
       - question: "Default per creature? Proposal: for bosses, keep what they fight with today (move the pack weapon/shield into the equipped slot) so difficulty does not change; and where an {EPIC} weapon is being swapped out for its own weaker copy, drop the plain duplicate instead, since that one is a builder slip and the EPIC is what the wiki promises."
         status: open
         answer: null
+  - id: lo-dmg-dice-flat-pair
+    title: "Rolled elemental damage reaches 2d12 + 10 (dice + flat pairs)"
+    group: items-gear
+    epic: loot-overhaul
+    status: implemented
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-11-28"
+    commit: 1c1bba7aadc
+    docs: Customizations/Loot.html#loot-damage-pairs
+    notes: "<div>Rolled weapons' fire, cold, acid, electrical, sonic and negative energy damage now climbs past 2d12 by stacking a flat bonus of the same element on the dice: 2d12 + 2, + 4, + 6, + 8 and up to <b>2d12 + 10</b>. The pair counts as one enchantment for rolled loot and the Shard of Fate. At loot level 60 the range is 2d12 to 2d12 + 6, and Epic and Legendary items roll higher. Lower-level loot is unchanged. Details: <a href=\"Customizations.html#loot-damage-pairs\">Stacked elemental damage</a>.</div>"
+    impl_notes: "<div><b>Admin request 2026-11-28:</b> raise the elemental damage cap to 2d12 + 10 by stacking a die roll and a flat bonus of the same element, counted as one property for the RNG slot count. <b>Admin decisions:</b> count-as-one applies to the loot system only (the roller, augments and the Shard of Fate), and the forge keeps counting both properties; extend the top of the ladder only.</div><div><br></div><div><b>Data:</b> a ladder rung may be [dice_row, flat_row] (Damage Bonus only). dmg_* ladder = +1..+5, 1d6..2d12, [15,2],[15,4],[15,16],[15,18],[15,20]. Window 1:[0,1] 31:[4,6] 55:[7,10] 60:[11,14]: the breakpoints keep L1-55 on the old curve (4 levels' low end one rung lower). <b>Runtime:</b> generated LootD_AffixFlat / LootD_AffixAugTop / LootD_DmgIsFlat. Loot_PriceWork(On) and Loot_ApplyWork add the flat half (self-checked, stamped in LOOT_AFX_*). Loot_PairedFlats takes the flat halves out of the Fate slot count and the forge_fate_go message. Augments never upgrade onto a pair. Gem_Apply refuses an element the item carries twice (this also covers the 38 paired originals such as Flametongue). Python mirror: rung_props/step_props/chosen_props, paired_flats, affix_aug_top, gem_merge(counts). The gate checks pair shape and that paired rungs rise.</div><div><br></div><div><b>Sim</b> (seed 1234, 4000 rolls per cell): L20/L40 unchanged and seeded rolls byte-identical below L60 (RNG order unchanged). L60 Legendary damage = 2d12+10 85%, Epic 33%. Side effect: an Epic L60 with two elements often keeps the pair on the first and grinds the second to +1 (the share of +1 went from 4% to 20%). Total damage is about the same, and the budget is working as designed. loot_data_inc is an include, so this was built with repack-homers-lotr-clean. No hak or NWSync needed.</div>"
+    manual_steps:
+      - step: "Loot Lab: roll Legendary loot-level-60 melee weapons until one has elemental damage. It shows two lines of one element (e.g. Fire 2d12 and Fire 10), has one name word for it, and the server log has no 'LOOT: ... built the wrong' line."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "Hit a monster with that weapon and read the combat log. The element's damage should include both halves (more than 24 on a 2d12 + 10 roll can only come from the stack), confirming the engine stacks same-element Damage Bonus."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "Shard of Fate on a weapon with a pair: the confirm line and 'fate gave it N new enchantments' count the pair as one, both halves are removed, and the item is never left with an orphan flat line."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "Set a fire gem into a weapon that has Fire 2d12 + Fire N: it is refused ('already at the socket cap') and the item and the gem are unchanged."
+        status: open
+        kind: uat
+        tester: "admin"
