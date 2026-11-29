@@ -14,15 +14,27 @@
 # the post-boot systemd service (nwn-season-wiki-publish@.service) so the daily
 # reboot republishes the FULL site — including creature-index/detail kill
 # counts, which the serve-loop activity refresh does not touch.
+#
+# With --hof-freeze LABEL --hof-freeze-date YYYY-MM-DD [--hof-freeze-overwrite]:
+# also freeze this build's Hall of Fame to hall-of-fame/LABEL.json (a historic
+# record: display names and values only, no CD keys). Run it ON the date --
+# character awards are read from the characters as they are now; only the
+# roadmap awards can be cut off after the fact. See the HOF_ARGS block below.
 
 set -o pipefail
 
 PUBLISH=0
-for arg in "$@"; do
-  case "$arg" in
+HOF_FREEZE_ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
     --publish) PUBLISH=1 ;;
-    *) echo "error: unknown arg: $arg" >&2; exit 2 ;;
+    --hof-freeze|--hof-freeze-date)
+      [[ $# -ge 2 ]] || { echo "error: $1 needs a value" >&2; exit 2; }
+      HOF_FREEZE_ARGS+=("$1" "$2"); shift ;;
+    --hof-freeze-overwrite) HOF_FREEZE_ARGS+=("$1") ;;
+    *) echo "error: unknown arg: $1" >&2; exit 2 ;;
   esac
+  shift
 done
 
 # Season-relocatable: derive the project from this script's own location, so a
@@ -159,6 +171,18 @@ SEASONS_JSON="$HOME/GIT/nwn_homers_lotr/seasons.json"
 TRENDS_ARGS=()
 [[ -f "$SEASONS_JSON" ]] && TRENDS_ARGS=(--seasons "$SEASONS_JSON")
 
+# Frozen Hall of Fame boards: hall-of-fame/<label>.json, one per freeze (a
+# season's standings on a given day -- s2-hall-of-fame-refresh freezes Season 2
+# at Season 3's launch). Each renders as players/hall-of-fame-<label>.html from
+# the JSON alone, so it outlives the season's vault, and is linked from the live
+# Hall of Fame. A freeze writes into this same dir, so it is passed whenever one
+# is requested even before the dir exists. No dir and no freeze, no pages.
+HOF_DIR="$PROJECT/hall-of-fame"
+HOF_ARGS=()
+if [[ -d "$HOF_DIR" || ${#HOF_FREEZE_ARGS[@]} -gt 0 ]]; then
+  HOF_ARGS=(--hof-snapshots "$HOF_DIR" "${HOF_FREEZE_ARGS[@]}")
+fi
+
 # The ~6min wiki build is the single heaviest recurring job on this box, and it
 # shares one spinning disk with the live game server. lowprio drops it into
 # background.slice with idle I/O so it cannot stall a player's frame; it is a
@@ -182,6 +206,7 @@ $LOWPRIO nwn-manager wiki \
   --roadmap-credits "$PROJECT/roadmap-credits.json" \
   --player-aliases "$PROJECT/roadmap-merit-aliases.json" \
   "${TRENDS_ARGS[@]}" \
+  "${HOF_ARGS[@]}" \
   --path-from thewelloferu
 status=$?
 
@@ -206,6 +231,9 @@ if [[ $PUBLISH -eq 1 ]]; then
   # The frozen season summaries (see TRENDS_ARGS): an archived season's only
   # record once its run dir is cleaned, so they travel with the site.
   [[ -d "$PROJECT/season-trends" ]] && PUBPATHS+=(season-trends)
+  # Frozen Hall of Fame boards (see HOF_ARGS): written only by a --hof-freeze
+  # run, and a season's only record of its standings once its vault is gone.
+  [[ -d "$HOF_DIR" ]] && PUBPATHS+=(hall-of-fame)
   # seasons.json itself is NOT here: the build never writes it, it is
   # hand-authored and committed with the change that edits it.
   git -C "$PROJECT" add -A -- "${PUBPATHS[@]}"
