@@ -170,6 +170,15 @@ echo
 SEASONS_JSON="$HOME/GIT/nwn_homers_lotr/seasons.json"
 TRENDS_ARGS=()
 [[ -f "$SEASONS_JSON" ]] && TRENDS_ARGS=(--seasons "$SEASONS_JSON")
+# The season switcher (header dropdown + docs/404.html) needs to know which
+# registry entry THIS wiki is. nwn-wiki matches --base-url ($BASE_URL, i.e.
+# SEASON_WIKI_URL, which season-brand keeps per realm) against each wiki_url --
+# dev.homerslotr.com is the test entry -- so a promoted season identifies itself
+# with no edit here. WIKI_SEASON_CURRENT (server.env: a season number, or
+# "test") overrides the match. No match = no switcher and no 404 page.
+if [[ ${#TRENDS_ARGS[@]} -gt 0 && -n "${WIKI_SEASON_CURRENT:-}" ]]; then
+  TRENDS_ARGS+=(--season-current "$WIKI_SEASON_CURRENT")
+fi
 
 # Frozen Hall of Fame boards: hall-of-fame/<label>.json, one per freeze (a
 # season's standings on a given day -- s2-hall-of-fame-refresh freezes Season 2

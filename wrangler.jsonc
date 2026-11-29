@@ -5,6 +5,10 @@
   "assets": {
     "directory": "./docs",
     "binding": "ASSETS",
-    "run_worker_first": true
+    "run_worker_first": true,
+    // A path the wiki does not have gets docs/404.html with status 404 (written
+    // by nwn-wiki alongside the season switcher): "this page does not exist in
+    // <season>", plus links to the same path on the other seasons' wikis.
+    "not_found_handling": "404-page"
   }
 }
