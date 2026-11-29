@@ -581,12 +581,12 @@ def reforge_report(data, spec, n, seed):
     tiers = data["rarity"]["tiers"]
     print("== reforging: %s [%s, level %d, base %d] value %d / budget %d"
           % (item["name"], tiers[rar]["name"], lvl, item["base"], item["value"], item["budget"]))
-    print("   affixes now: %s" % ", ".join("%s@%d" % a for a in item["affixes"]))
+    print("   affixes now: %s" % ", ".join("%s@%s" % (i, lm.rung_label(c)) for i, c in item["affixes"]))
     # As the forge would see it: one forged Enhancement (+5) kept, and the
     # whole item capped at its value now plus 25%.
     kept = [(6, 0, 5)]
     cap = int(model.item_value(item["base"], kept + [
-        (ab[i]["type"], ab[i].get("sub") or 0, c) for i, c in item["affixes"]]) * 1.25)
+        p for i, c in item["affixes"] for p in lm.rung_props(ab[i], c)]) * 1.25)
     for label, kp, vcap in (("plain reforge", [], None),
                             ("forged Enhancement +5 kept, whole item <= +25%%", kept, cap)):
         cnt = collections.Counter()
@@ -619,7 +619,7 @@ def _chain(data, item, kept, kept_counted, vcap, pcap, n, rng, model, high_water
     """n reforges in a row of one item at one forge.  high_water=False is the
     pre-lo-fate-ratchet rule (bounds from the item's state now)."""
     ab = lm.affix_by_id(data)
-    afx = [(ab[i]["type"], ab[i].get("sub") or 0, c) for i, c in item["affixes"]]
+    afx = [p for i, c in item["affixes"] for p in lm.rung_props(ab[i], c)]
     counted = lambda props: kept_counted + sum(
         1 for i, _c in props if ab[i]["role"] == "upside")
     cur_ids = list(item["affixes"])
@@ -640,7 +640,7 @@ def _chain(data, item, kept, kept_counted, vcap, pcap, n, rng, model, high_water
         if high_water:
             hwv, hwp = nhwv, nhwp
         cur_ids = list(f["affixes"])
-        afx = [(ab[i]["type"], ab[i].get("sub") or 0, c) for i, c in cur_ids]
+        afx = [p for i, c in cur_ids for p in lm.rung_props(ab[i], c)]
         ups.append(sum(1 for i, _c in cur_ids if ab[i]["role"] == "upside"))
     return ups, refused_at
 
@@ -793,7 +793,7 @@ def augment_report(data, n, seed):
         print("  %-6s %-18s L%-2d %-9s +%s  raised %s  added %s" % (
             cls, rr, lvl, tiers[a["rarity"]]["name"], fmt(gain),
             ", ".join("%s %d->%d" % u for u in a["upgrades"]) or "-",
-            ", ".join("%s %d" % x for x in a["affixes"]) or "-"))
+            ", ".join("%s %s" % (i, lm.rung_label(c)) for i, c in a["affixes"]) or "-"))
 
 
 def main():

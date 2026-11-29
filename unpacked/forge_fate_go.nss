@@ -44,7 +44,8 @@ void main()
     DeleteLocalInt(oPC, "FORGE_STG_PAGE");
     ForgeRefreshAnvilContext(oPC);
     ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectVisualEffect(VFX_IMP_MAGBLUE), oPC);
-    int nNow = GetLocalInt(oItem, "LOOT_AFX_N");
+    // Affixes, not properties: a dice+flat damage pair is one (dmg-pair).
+    int nNow = GetLocalInt(oItem, "LOOT_AFX_N") - Loot_PairedFlats(oItem);
     int nKept = GetLocalInt(oPC, "LF_KEPTN");
     string s = "The Shard breaks across the anvil and its light runs into the metal. "
         + "What was the " + sOld + " is now the " + GetName(oItem) + ": fate gave it "

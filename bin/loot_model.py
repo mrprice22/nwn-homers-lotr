@@ -168,7 +168,85 @@ def load_data():
                         # Phase 7 (the Shard of Fate)
                         ("tokens", {})):
         d[stem.lstrip("_")] = _load(stem + ".json") if (LOOT_DIR / (stem + ".json")).exists() else empty
+    # A paired ladder rung ([dice_row, flat_row]) as a hashable tuple, so a
+    # roll's (affix_id, rung) pairs can be counted and compared.
+    for a in d["affixes"].get("affixes", []):
+        if isinstance(a.get("ladder"), list):
+            a["ladder"] = [tuple(e) if isinstance(e, list) else e for e in a["ladder"]]
     return d
+
+
+# --------------------------------------------------------------------------
+# Ladder rungs: a plain cost row, or a dice+flat Damage Bonus pair
+# --------------------------------------------------------------------------
+# A rung is one AFFIX (one slot, one name word) but a pair rung builds TWO
+# properties of the same type and subtype: the dice row and a flat row
+# (dmg-pair, admin 2026-11-28 - the engine stacks same-element Damage Bonus on
+# one item, as 38 of the module's own items already do).  The loot system
+# counts the pair as one slot (paired_flats); the forge counts both.
+
+PAIR_TYPES = (16,)       # Damage Bonus is the only type a rung may pair
+
+
+def rung_row(entry):
+    """The primary cost row of a ladder rung."""
+    return entry[0] if isinstance(entry, (tuple, list)) else entry
+
+
+def rung_flat(entry):
+    """The flat companion row of a paired rung, else None."""
+    return entry[1] if isinstance(entry, (tuple, list)) else None
+
+
+def rung_props(aff, entry):
+    """[(type, sub, row), ...] the rung builds: one property, two for a pair."""
+    t, s = aff["type"], aff.get("sub") or 0
+    out = [(t, s, rung_row(entry))]
+    if rung_flat(entry) is not None:
+        out.append((t, s, rung_flat(entry)))
+    return out
+
+
+def step_props(aff, k):
+    return rung_props(aff, aff["ladder"][k])
+
+
+def chosen_props(affixes, chosen):
+    """Every property a [[affix_index, step], ...] list builds."""
+    return [p for i, k in chosen for p in step_props(affixes[i], k)]
+
+
+def affix_aug_top(aff):
+    """Highest step an augment UPGRADE may raise an existing property to: the
+    max step, but never onto a paired rung (an upgrade swaps one property and
+    never adds a companion).  Mirrors LootD_AffixAugTop."""
+    top = affix_max_step(aff)
+    while top > 0 and rung_flat(aff["ladder"][top]) is not None:
+        top -= 1
+    return top
+
+
+def rung_label(entry):
+    """'15' or '15+20' - a rung as a compact string for the sim's tables."""
+    f = rung_flat(entry)
+    return str(rung_row(entry)) if f is None else "%d+%d" % (rung_row(entry), f)
+
+
+def _dmg_numdice(costs):
+    return {int(r): int(v.get("NumDice") or 0)
+            for r, v in costs.get("cost_labels", {}).get("iprp_damagecost", {}).items()
+            if str(r).isdigit()}
+
+
+def paired_flats(props, costs):
+    """How many of ``props`` [(type, sub, row)] are the flat half of a dice+flat
+    Damage Bonus pair (a flat row of a type/sub that also has a dice row in the
+    set).  The loot system's slot count is len(props) minus this.  Mirrors
+    Loot_PairedFlats."""
+    nd = _dmg_numdice(costs)
+    dice = {(t, s) for t, s, c in props if t in PAIR_TYPES and nd.get(c, 0) > 0}
+    return sum(1 for t, s, c in props
+               if t in PAIR_TYPES and nd.get(c, 0) == 0 and (t, s) in dice)
 
 
 def gff(obj, key, default=None):
@@ -597,8 +675,7 @@ def roll_affixes(data, cat, level, tier, base_row, rng, model, block=frozenset()
     budget = rarity_budget(tier, level, has_down)
 
     def props():
-        return [(affixes[i]["type"], affixes[i].get("sub") or 0,
-                 affixes[i]["ladder"][k]) for i, k in chosen]
+        return chosen_props(affixes, chosen)
 
     def over(v):
         if v > budget:
@@ -652,10 +729,10 @@ def prop_affix(data, ptype, sub):
 
 def affix_step_of(aff, cost):
     """Ladder index of cost row ``cost`` on the affix, or None.  Mirrors LootD_AffixStepOf."""
-    try:
-        return aff["ladder"].index(cost)
-    except ValueError:
-        return None
+    for k, e in enumerate(aff["ladder"]):
+        if rung_flat(e) is None and e == cost:
+            return k
+    return None
 
 
 AUG_CAP_MAX = 2000000000
@@ -714,7 +791,7 @@ def augment(data, base_row, props, level, floor=0, rng=None, model=None, rarity=
             continue
         used.add(affixes[ai]["group"])
         k = affix_step_of(affixes[ai], c)
-        if k is not None and k < affix_max_step(affixes[ai]):
+        if k is not None and k < affix_aug_top(affixes[ai]):
             cands.append([pi, ai, k])
 
     lo_n, hi_n = tier["affixes"]
@@ -730,7 +807,7 @@ def augment(data, base_row, props, level, floor=0, rng=None, model=None, rarity=
     ups = []                                     # [prop_index, affix_index, old_step, new_step]
     for pi, ai, k in cands[:n_upg]:
         step = smin + rng.randrange(smax - smin + 1)
-        ups.append([pi, ai, k, min(k + step, affix_max_step(affixes[ai]))])
+        ups.append([pi, ai, k, min(k + step, affix_aug_top(affixes[ai]))])
 
     def upgraded():
         out = list(props)
@@ -755,8 +832,7 @@ def augment(data, base_row, props, level, floor=0, rng=None, model=None, rarity=
         chosen, _v, _b, _d = roll_affixes(
             data, cat, level, tier, base_row, rng, model, block, max_new,
             lambda p: model.item_value(base_row, base_props + p), cap, used, False)
-    new_props = [(affixes[i]["type"], affixes[i].get("sub") or 0, affixes[i]["ladder"][k])
-                 for i, k in chosen]
+    new_props = chosen_props(affixes, chosen)
     after = model.item_value(base_row, upgraded() + new_props)
     up_aff = [affixes[i] for i, _k in chosen if affixes[i]["role"] == "upside"]
     return {"rarity": rar, "level": level, "category": cat, "base": base_row,
@@ -819,9 +895,7 @@ def reforge(data, base_row, level, rarity, kept_props=(), rng=None, model=None,
     return {"rarity": rarity, "level": level, "category": cat, "base": base_row,
             "affixes": [(affixes[i]["id"], affixes[i]["ladder"][k]) for i, k in chosen],
             "value": value, "budget": budget, "downside": has_down,
-            "total": model.item_value(base_row, kept + [
-                (affixes[i]["type"], affixes[i].get("sub") or 0, affixes[i]["ladder"][k])
-                for i, k in chosen]),
+            "total": model.item_value(base_row, kept + chosen_props(affixes, chosen)),
             "name": item_name(base["name"] if base else str(base_row),
                               [affixes[i] for i, _ in chosen])}
 
@@ -1623,9 +1697,33 @@ def validate(data, item_index=None):
             errs.append("%s: empty ladder" % tag)
         if ct:
             rows = costs["cost_tables"].get(ct, {})
-            for c in ladder:
-                if str(c) not in rows:
-                    errs.append("%s: cost %r is not a row of %s" % (tag, c, ct))
+            for e in ladder:
+                if isinstance(e, (tuple, list)):
+                    if len(e) != 2 or not all(isinstance(x, int) for x in e):
+                        errs.append("%s: a paired rung must be [dice_row, flat_row], got %r" % (tag, e))
+                        continue
+                    if t not in PAIR_TYPES:
+                        errs.append("%s: only Damage Bonus may pair rungs (%r)" % (tag, e))
+                        continue
+                    nd = _dmg_numdice(costs)
+                    if nd.get(e[0], 0) <= 0 or e[1] not in nd or nd[e[1]] != 0:
+                        errs.append("%s: paired rung %r must be [a dice row, a flat row]" % (tag, e))
+                for c in ([*e] if isinstance(e, (tuple, list)) else [e]):
+                    if str(c) not in rows:
+                        errs.append("%s: cost %r is not a row of %s" % (tag, c, ct))
+            if t in PAIR_TYPES and any(isinstance(e, (tuple, list)) for e in ladder):
+                if len(set(ladder)) != len(ladder):
+                    errs.append("%s: a paired ladder may not repeat a rung" % tag)
+                pw = damage_power()
+                if pw:
+                    tot = [sum(pw.get(r, 0) for r in ([*e] if isinstance(e, (tuple, list)) else [e]))
+                           for e in ladder]
+                    # Only the paired rungs are judged: the plain ladder is ordered by
+                    # cost (+5 sits below 1d6), which predates pairs.
+                    if any(isinstance(ladder[k], (tuple, list)) and tot[k] <= tot[k - 1]
+                           for k in range(1, len(ladder))):
+                        errs.append("%s: each paired rung must beat the rung below it in "
+                                    "average damage (%r)" % (tag, tot))
         elif any(c != 0 for c in ladder):
             errs.append("%s: %s has no cost table; ladder must be [0]" % (tag, SUPPORTED_IP[t][0]))
         w = a.get("window", {})
@@ -1644,9 +1742,9 @@ def validate(data, item_index=None):
                     if hi > top:
                         errs.append("%s: window %s=%r reaches past max_step %d" % (tag, k, [lo, hi], top))
                 cap = ROLL_CAPS.get(t)
-                if cap is not None and ladder[top] > cap:
+                if cap is not None and rung_row(ladder[top]) > cap:
                     errs.append("%s: reaches %s +%d at max_step %d; the cap is +%d (set max_step)"
-                                % (tag, SUPPORTED_IP[t][0], ladder[top], top, cap))
+                                % (tag, SUPPORTED_IP[t][0], rung_row(ladder[top]), top, cap))
         if a.get("role") not in ("upside", "downside"):
             errs.append("%s: role must be upside or downside" % tag)
         if (a.get("role") == "downside") != (t in NEGATIVE_TYPES):
@@ -1674,7 +1772,7 @@ def validate(data, item_index=None):
                 pool = [a for a in affixes if eligible(a, cat, lvl, "upside", set())]
                 by_group = {}
                 for a in pool:
-                    c = model.prop_cost(a["type"], a.get("sub") or 0, a["ladder"][0])
+                    c = sum(model.prop_cost(*p) for p in step_props(a, 0))
                     g = a["group"]
                     if g not in by_group or c < by_group[g][0]:
                         by_group[g] = (c, a)
@@ -1688,7 +1786,7 @@ def validate(data, item_index=None):
                     continue
                 b = min(bases, key=lambda x: model.base_cost(x["base"]))
                 v = model.item_value(b["base"], [
-                    (a["type"], a.get("sub") or 0, a["ladder"][0]) for _, a in cheap])
+                    p for _, a in cheap for p in step_props(a, 0)])
                 if v > budget:
                     errs.append("rarity %s level %d: cheapest %d-affix %s item is "
                                 "worth %d gp, over the %d gp budget"
@@ -1940,9 +2038,12 @@ def gem_fits(data, fam, cat):
     return any(cat in ab[a]["cats"] for a in fam["affixes"] if a in ab)
 
 
-def gem_merge(data, fam, tier, props, cat, dmgpow=None):
+def gem_merge(data, fam, tier, props, cat, dmgpow=None, counts=None):
     """What gem (fam, tier) does to an item of category ``cat`` carrying the
-    permanent properties ``props`` ({(type, sub): cost row}).
+    permanent properties ``props`` ({(type, sub): cost row}).  ``counts``
+    ({(type, sub): how many such properties}, default 1 each): an item with two
+    of the family's property - a rolled dice+flat damage pair, or an original
+    like Flametongue - is refused, since a gem could only merge into one half.
 
     Returns (type, sub, old_row_or_None, new_row) or a refusal string.  Mirrors
     Gem_Plan in gem_inc.nss -- change one, change the other."""
@@ -1957,6 +2058,8 @@ def gem_merge(data, fam, tier, props, cat, dmgpow=None):
         key = (a["type"], a.get("sub") or 0)
         if key not in props:
             continue
+        if (counts or {}).get(key, 1) > 1:
+            return "already at the socket cap"
         old = props[key]
         pw = lambda r: prop_power(a["type"], r, dmgpow)  # noqa: E731
         if old in lad:
@@ -2114,8 +2217,9 @@ def donor_props(data):
     out = set()
     for a in data["affixes"]["affixes"]:
         if a["type"] in DONOR_TYPES:
-            for row in a["ladder"]:
-                out.add((a["type"], a.get("sub") or 0, row))
+            for e in a["ladder"]:
+                for p in rung_props(a, e):
+                    out.add(p)
     return sorted(out)
 
 

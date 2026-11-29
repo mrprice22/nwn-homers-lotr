@@ -3528,12 +3528,12 @@ int LootD_AffixLadderLen(int nI)
     {
         case 0: return 20;
         case 1: return 20;
-        case 2: return 12;
-        case 3: return 12;
-        case 4: return 12;
-        case 5: return 12;
-        case 6: return 12;
-        case 7: return 12;
+        case 2: return 17;
+        case 3: return 17;
+        case 4: return 17;
+        case 5: return 17;
+        case 6: return 17;
+        case 7: return 17;
         case 8: return 1;
         case 9: return 12;
         case 10: return 20;
@@ -3601,6 +3601,84 @@ int LootD_AffixLadderLen(int nI)
 // Highest ladder step a roll (rarity shift included) or an augment upgrade
 // may reach (affixes.json max_step; loot_model.affix_max_step).
 int LootD_AffixMaxStep(int nI)
+{
+    switch (nI)
+    {
+        case 0: return 15;
+        case 1: return 15;
+        case 2: return 16;
+        case 3: return 16;
+        case 4: return 16;
+        case 5: return 16;
+        case 6: return 16;
+        case 7: return 16;
+        case 8: return 0;
+        case 9: return 11;
+        case 10: return 14;
+        case 11: return 8;
+        case 12: return 15;
+        case 13: return 11;
+        case 14: return 11;
+        case 15: return 11;
+        case 16: return 11;
+        case 17: return 11;
+        case 18: return 11;
+        case 19: return 8;
+        case 20: return 9;
+        case 21: return 11;
+        case 22: return 11;
+        case 23: return 11;
+        case 24: return 24;
+        case 25: return 7;
+        case 26: return 7;
+        case 27: return 7;
+        case 28: return 7;
+        case 29: return 7;
+        case 30: return 7;
+        case 31: return 9;
+        case 32: return 9;
+        case 33: return 9;
+        case 34: return 9;
+        case 35: return 9;
+        case 36: return 9;
+        case 37: return 6;
+        case 38: return 0;
+        case 39: return 0;
+        case 40: return 0;
+        case 41: return 0;
+        case 42: return 0;
+        case 43: return 0;
+        case 44: return 0;
+        case 45: return 0;
+        case 46: return 0;
+        case 47: return 0;
+        case 48: return 0;
+        case 49: return 0;
+        case 50: return 9;
+        case 51: return 9;
+        case 52: return 9;
+        case 53: return 9;
+        case 54: return 9;
+        case 55: return 29;
+        case 56: return 29;
+        case 57: return 29;
+        case 58: return 4;
+        case 59: return 9;
+        case 60: return 9;
+        case 61: return 9;
+        case 62: return 4;
+        case 63: return 2;
+        case 64: return 2;
+        case 65: return 2;
+        case 66: return 2;
+        case 67: return 4;
+    }
+    return 0;
+}
+
+// Highest step an augment UPGRADE may raise an existing property to: the max
+// step, never a paired rung (loot_model.affix_aug_top).
+int LootD_AffixAugTop(int nI)
 {
     switch (nI)
     {
@@ -3746,6 +3824,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 3:
@@ -3763,6 +3846,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 4:
@@ -3780,6 +3868,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 5:
@@ -3797,6 +3890,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 6:
@@ -3814,6 +3912,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 7:
@@ -3831,6 +3934,11 @@ int LootD_AffixLadder(int nAffix, int nStep)
             case 9: return 11;
             case 10: return 13;
             case 11: return 15;
+            case 12: return 15;
+            case 13: return 15;
+            case 14: return 15;
+            case 15: return 15;
+            case 16: return 15;
         }
         break;
     case 8: return 0;
@@ -4820,6 +4928,107 @@ int LootD_AffixLadder(int nAffix, int nStep)
         break;
     }
     return 0;
+}
+
+// Flat companion row of a paired (dice+flat Damage Bonus) rung, 0 = none.
+// The pair is ONE affix (one slot) but two properties of one type and sub.
+int LootD_AffixFlat(int nAffix, int nStep)
+{
+    switch (nAffix)
+    {
+    case 2:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    case 3:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    case 4:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    case 5:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    case 6:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    case 7:
+        switch (nStep)
+        {
+            case 12: return 2;
+            case 13: return 4;
+            case 14: return 16;
+            case 15: return 18;
+            case 16: return 20;
+        }
+        break;
+    }
+    return 0;
+}
+
+// TRUE for a flat (no dice) iprp_damagecost row: the half of a dice+flat pair
+// the loot system does not count as a slot (Loot_PairedFlats).
+int LootD_DmgIsFlat(int nRow)
+{
+    switch (nRow)
+    {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 16:
+    case 17:
+    case 18:
+    case 19:
+    case 20:
+    case 21:
+    case 22:
+    case 23:
+    case 24:
+    case 25:
+    case 26:
+    case 27:
+    case 28:
+    case 29:
+    case 30:
+        return TRUE;
+    }
+    return FALSE;
 }
 
 // Augmented originals (loot/sources.json "augment"; Loot_Augment in loot_inc).
@@ -6133,28 +6342,40 @@ int LootD_AffixLo(int nAffix, int nLvl)
         return 8;
     case 2:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 3:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 4:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 5:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 6:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 7:
         if (nLvl <= 1) return 0;
-        if (nLvl <= 60) return 0 + (8 * (nLvl - 1)) / 59;
-        return 8;
+        if (nLvl <= 31) return 0 + (4 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 4 + (3 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 7 + (4 * (nLvl - 55)) / 5;
+        return 11;
     case 8: return 0;
     case 9:
         if (nLvl <= 1) return 0;
@@ -6375,28 +6596,40 @@ int LootD_AffixHi(int nAffix, int nLvl)
         return 11;
     case 2:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 3:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 4:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 5:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 6:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 7:
         if (nLvl <= 1) return 1;
-        if (nLvl <= 60) return 1 + (10 * (nLvl - 1)) / 59;
-        return 11;
+        if (nLvl <= 31) return 1 + (5 * (nLvl - 1)) / 30;
+        if (nLvl <= 55) return 6 + (4 * (nLvl - 31)) / 24;
+        if (nLvl <= 60) return 10 + (4 * (nLvl - 55)) / 5;
+        return 14;
     case 8: return 0;
     case 9:
         if (nLvl <= 1) return 1;

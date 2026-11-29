@@ -481,6 +481,49 @@ itemproperty Loot_WorkIP(object oWork, int k)
     return Loot_MakeIP(LootD_AffixType(a), LootD_AffixSub(a), LootD_AffixLadder(a, s));
 }
 
+// The flat companion of work entry k when its rung is a dice+flat Damage Bonus
+// pair (LootD_AffixFlat != 0), else an invalid property.  The pair is ONE affix
+// (one slot, one name word) but two properties of the same type and subtype.
+itemproperty Loot_WorkFlatIP(object oWork, int k)
+{
+    int a = GetLocalInt(oWork, "LW_A" + IntToString(k));
+    int nFlat = LootD_AffixFlat(a, GetLocalInt(oWork, "LW_S" + IntToString(k)));
+    itemproperty ipNone;
+    if (nFlat == 0) return ipNone;
+    return Loot_MakeIP(LootD_AffixType(a), LootD_AffixSub(a), nFlat);
+}
+
+// How many of oItem's permanent properties are the flat half of a dice+flat
+// Damage Bonus pair (a flat row whose subtype also has a dice row on the item).
+// The loot system counts a pair as one slot: its slot count is the property
+// count minus this.  The forge does not use it.  Mirrors loot_model.paired_flats.
+int Loot_PairedFlats(object oItem)
+{
+    string sDice = "|";
+    itemproperty ip = GetFirstItemProperty(oItem);
+    while (GetIsItemPropertyValid(ip))
+    {
+        if (GetItemPropertyDurationType(ip) == DURATION_TYPE_PERMANENT
+            && GetItemPropertyType(ip) == ITEM_PROPERTY_DAMAGE_BONUS
+            && !LootD_DmgIsFlat(GetItemPropertyCostTableValue(ip)))
+            sDice += IntToString(GetItemPropertySubType(ip)) + "|";
+        ip = GetNextItemProperty(oItem);
+    }
+    if (sDice == "|") return 0;
+    int n = 0;
+    ip = GetFirstItemProperty(oItem);
+    while (GetIsItemPropertyValid(ip))
+    {
+        if (GetItemPropertyDurationType(ip) == DURATION_TYPE_PERMANENT
+            && GetItemPropertyType(ip) == ITEM_PROPERTY_DAMAGE_BONUS
+            && LootD_DmgIsFlat(GetItemPropertyCostTableValue(ip))
+            && FindSubString(sDice, "|" + IntToString(GetItemPropertySubType(ip)) + "|") >= 0)
+            n++;
+        ip = GetNextItemProperty(oItem);
+    }
+    return n;
+}
+
 // Engine value of base nBase carrying the work list: priced on a fresh forge
 // blank in the forge vault, as ForgeRebuildValue prices any item.  -1 = no
 // valuation possible (no vault or no blank).
@@ -496,7 +539,12 @@ int Loot_PriceWork(int nBase, object oWork)
     {
         itemproperty ip = Loot_WorkIP(oWork, k);
         if (GetIsItemPropertyValid(ip))
+        {
             AddItemProperty(DURATION_TYPE_PERMANENT, ip, oBlank);
+            itemproperty ipF = Loot_WorkFlatIP(oWork, k);
+            if (GetIsItemPropertyValid(ipF))
+                AddItemProperty(DURATION_TYPE_PERMANENT, ipF, oBlank);
+        }
     }
     int nValue = GetGoldPieceValue(oBlank);
     DestroyObject(oBlank);
@@ -523,7 +571,12 @@ int Loot_PriceWorkOn(object oTemplate, object oWork)
     {
         itemproperty ip = Loot_WorkIP(oWork, k);
         if (GetIsItemPropertyValid(ip))
+        {
             AddItemProperty(DURATION_TYPE_PERMANENT, ip, oCopy);
+            itemproperty ipF = Loot_WorkFlatIP(oWork, k);
+            if (GetIsItemPropertyValid(ipF))
+                AddItemProperty(DURATION_TYPE_PERMANENT, ipF, oCopy);
+        }
     }
     int nValue = GetGoldPieceValue(oCopy);
     DestroyObject(oCopy);
@@ -665,7 +718,8 @@ string Loot_ApplyWork(object oItem, object oWork, int nRarity, int nBase, int bS
     {
         int a = GetLocalInt(oWork, "LW_A" + IntToString(k));
         int nType = LootD_AffixType(a);
-        int nCost = LootD_AffixLadder(a, GetLocalInt(oWork, "LW_S" + IntToString(k)));
+        int nStep = GetLocalInt(oWork, "LW_S" + IntToString(k));
+        int nCost = LootD_AffixLadder(a, nStep);
         itemproperty ip = Loot_MakeIP(nType, LootD_AffixSub(a), nCost);
         if (!GetIsItemPropertyValid(ip) || GetItemPropertyType(ip) != nType
             || (nCost != 0 && GetItemPropertyCostTableValue(ip) != nCost))
@@ -681,6 +735,28 @@ string Loot_ApplyWork(object oItem, object oWork, int nRarity, int nBase, int bS
         {
             SetLocalString(oItem, "LOOT_AFX_" + IntToString(nAfx), ForgePropSig(ip));
             nAfx++;
+        }
+        // A paired rung's flat half: same self-check; a bad one is dropped on
+        // its own (the dice half already stands as a valid affix).
+        int nFlat = LootD_AffixFlat(a, nStep);
+        if (nFlat != 0)
+        {
+            itemproperty ipF = Loot_MakeIP(nType, LootD_AffixSub(a), nFlat);
+            if (!GetIsItemPropertyValid(ipF) || GetItemPropertyType(ipF) != nType
+                || GetItemPropertyCostTableValue(ipF) != nFlat)
+                Loot_Warn("affix '" + LootD_AffixId(a) + "' built the wrong flat half (type "
+                          + IntToString(GetItemPropertyType(ipF)) + " cost "
+                          + IntToString(GetItemPropertyCostTableValue(ipF)) + ", wanted type "
+                          + IntToString(nType) + " cost " + IntToString(nFlat) + ") - skipped");
+            else
+            {
+                AddItemProperty(DURATION_TYPE_PERMANENT, ipF, oItem);
+                if (bStamp)
+                {
+                    SetLocalString(oItem, "LOOT_AFX_" + IntToString(nAfx), ForgePropSig(ipF));
+                    nAfx++;
+                }
+            }
         }
         if (!LootD_AffixIsDown(a))
         {
@@ -1429,7 +1505,8 @@ int Loot_FatePlan(object oItem, int nValueCap, int nPropCap, object oPlan)
     }
     SetLocalString(oPlan, "LF_BLOCK", sBlock);
 
-    int nCount = ForgeCountProps(oItem);
+    // Slots, not properties: a dice+flat damage pair is one affix (dmg-pair).
+    int nCount = ForgeCountProps(oItem) - Loot_PairedFlats(oItem);
     int nHwP = Loot_Max(GetLocalInt(oItem, LOOT_FATE_HW_PROPS), nCount);
     int nSlots = Loot_Max(nHwP, nPropCap);
     int nNew = Loot_Max(nSlots - nKeptC, 0);
@@ -1818,7 +1895,7 @@ int Loot_Augment(object oItem, int nLvl, int nFloor, string sSource, object oBen
             {
                 sUsed += LootD_AffixGroup(a) + "|";
                 int k = LootD_AffixStepOf(a, GetItemPropertyCostTableValue(ip));
-                if (k >= 0 && k < LootD_AffixMaxStep(a) && !ForgeIsGemProp(oItem, ip)
+                if (k >= 0 && k < LootD_AffixAugTop(a) && !ForgeIsGemProp(oItem, ip)
                     && ForgePropInSet(ip, FORGE_SEL_PRICED))
                 {
                     string si = IntToString(nCand);
@@ -1868,7 +1945,8 @@ int Loot_Augment(object oItem, int nLvl, int nFloor, string sSource, object oBen
         int a = GetLocalInt(oBase, "LA_A" + si);
         int nK = GetLocalInt(oBase, "LA_K" + si);
         int nNew = nK + nSMin + Random(nSMax - nSMin + 1);
-        if (nNew > LootD_AffixMaxStep(a)) nNew = LootD_AffixMaxStep(a);
+        // Never onto a paired rung: an upgrade swaps one property, no companion.
+        if (nNew > LootD_AffixAugTop(a)) nNew = LootD_AffixAugTop(a);
         // Self-check the raised property before it is planned at all.
         if (!Loot_AugIPOk(Loot_AugIP(oBase, i, nNew), a, nNew))
         {

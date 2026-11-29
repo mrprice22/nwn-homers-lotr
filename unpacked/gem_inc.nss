@@ -252,6 +252,21 @@ string Gem_Apply(object oItem, int nFam, int nTier)
     int nNew;
     if (nOld >= 0)
     {
+        // Two of the family's property (a rolled dice+flat damage pair, or an
+        // original like Flametongue): a gem could only merge into one half, so
+        // it is refused (dmg-pair; mirror of loot_model.gem_merge counts).
+        int nSame = 0;
+        itemproperty ipS = GetFirstItemProperty(oItem);
+        while (GetIsItemPropertyValid(ipS))
+        {
+            if (GetItemPropertyDurationType(ipS) == DURATION_TYPE_PERMANENT
+                && GetItemPropertyType(ipS) == nType
+                && (nSub < 0 || GetItemPropertySubType(ipS) == nSub))
+                nSame++;
+            ipS = GetNextItemProperty(oItem);
+        }
+        if (nSame > 1)
+            return "Its " + LootD_GemFamEffect(nFam) + " is already at the socket cap.";
         int nPos = -1;
         int bOn = FALSE;
         for (k = 0; k < nLen; k++)

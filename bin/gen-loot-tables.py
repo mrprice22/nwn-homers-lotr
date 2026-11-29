@@ -696,24 +696,54 @@ def nss_include(data=None):
     w("// may reach (affixes.json max_step; loot_model.affix_max_step).")
     L.extend(_switch_fn("int LootD_AffixMaxStep(int nI)",
                         [(i, lm.affix_max_step(a)) for i, a in A], "0", str))
-    w("// Cost-table row at ladder step nStep of affix nAffix (steps ascend in power).")
-    w("int LootD_AffixLadder(int nAffix, int nStep)")
+    w("// Highest step an augment UPGRADE may raise an existing property to: the max")
+    w("// step, never a paired rung (loot_model.affix_aug_top).")
+    L.extend(_switch_fn("int LootD_AffixAugTop(int nI)",
+                        [(i, lm.affix_aug_top(a)) for i, a in A], "0", str))
+    for fn, pick, doc in (
+            ("LootD_AffixLadder", lm.rung_row,
+             "Cost-table row at ladder step nStep of affix nAffix (steps ascend in power)."),
+            ("LootD_AffixFlat", lambda e: lm.rung_flat(e) or 0,
+             "Flat companion row of a paired (dice+flat Damage Bonus) rung, 0 = none.\n"
+             "// The pair is ONE affix (one slot) but two properties of one type and sub.")):
+        w("// " + doc)
+        w("int %s(int nAffix, int nStep)" % fn)
+        w("{")
+        w("    switch (nAffix)")
+        w("    {")
+        for i, a in A:
+            vals = [pick(e) for e in a["ladder"]]
+            if fn == "LootD_AffixFlat" and not any(vals):
+                continue
+            if len(set(vals)) == 1:
+                w("    case %d: return %d;" % (i, vals[0]))
+                continue
+            w("    case %d:" % i)
+            w("        switch (nStep)")
+            w("        {")
+            for k, c in enumerate(vals):
+                if fn == "LootD_AffixFlat" and not c:
+                    continue
+                w("            case %d: return %d;" % (k, c))
+            w("        }")
+            w("        break;")
+        w("    }")
+        w("    return 0;")
+        w("}")
+        w("")
+    nd = lm._dmg_numdice(costs)
+    w("// TRUE for a flat (no dice) iprp_damagecost row: the half of a dice+flat pair")
+    w("// the loot system does not count as a slot (Loot_PairedFlats).")
+    w("int LootD_DmgIsFlat(int nRow)")
     w("{")
-    w("    switch (nAffix)")
+    flat = sorted(r for r, n in nd.items() if n == 0 and r > 0)
+    w("    switch (nRow)")
     w("    {")
-    for i, a in A:
-        if len(set(a["ladder"])) == 1:
-            w("    case %d: return %d;" % (i, a["ladder"][0]))
-            continue
-        w("    case %d:" % i)
-        w("        switch (nStep)")
-        w("        {")
-        for k, c in enumerate(a["ladder"]):
-            w("            case %d: return %d;" % (k, c))
-        w("        }")
-        w("        break;")
+    for r in flat:
+        w("    case %d:" % r)
+    w("        return TRUE;")
     w("    }")
-    w("    return 0;")
+    w("    return FALSE;")
     w("}")
     w("")
     # -- augmented originals (lo-augment-originals)
@@ -758,8 +788,8 @@ def nss_include(data=None):
         w("        {")
         seen = set()
         for k, c in enumerate(a["ladder"]):
-            if c in seen:
-                continue
+            if lm.rung_flat(c) is not None or c in seen:
+                continue            # a paired rung is never read back (affix_step_of)
             seen.add(c)
             w("            case %d: return %d;" % (c, k))
         w("        }")

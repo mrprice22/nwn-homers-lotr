@@ -70,7 +70,11 @@ def _signed(n):
 
 
 def fmt_value(data, aff, row):
-    """What ladder row ``row`` of ``aff`` gives in game, as a short string."""
+    """What ladder row ``row`` of ``aff`` gives in game, as a short string.  A
+    paired rung ([dice_row, flat_row]) reads "2d12 + 10"."""
+    if lm.rung_flat(row) is not None:
+        return "%s + %s" % (fmt_value(data, aff, lm.rung_row(row)),
+                            fmt_value(data, aff, lm.rung_flat(row)).lstrip("+"))
     t = aff["type"]
     d = data["costs"]["itempropdef"].get(str(t)) or {}
     table = d.get("cost_table")

@@ -125,6 +125,39 @@ and the split was checked byte-identical against a seeded `roll()` before and af
   Epic-or-better roll, not every roll. A synchronous commit per chest item would be felt
   as lag.
 
+## Paired damage rungs: one affix, two properties (dmg-pair, 2026-11-28)
+
+The six elemental damage affixes (`dmg_acid/cold/elec/fire/sonic/neg`) climb past 2d12 by
+stacking a flat Damage Bonus of the same element on the dice: a ladder rung may be a pair
+`[dice_row, flat_row]`, so the top is `[15, 20]` = 2d12 + 10. The engine stacks same-element
+Damage Bonus on one item (38 of the module's own `.uti`s already do, e.g. `ls_flametongue`).
+The ladder is `+1..+5, 1d6 .. 2d12, 2d12+2/+4/+6/+8/+10`. The window has breakpoints at L31 and L55
+that keep levels 1-55 on the old curve, so only L56+ (and Epic/Legendary `window_shift`) reach pairs.
+
+- **The rule: a pair is ONE affix** - one slot, one name word, one work-list entry (`LW_A/LW_S`).
+  Only `Loot_ApplyWork` / `Loot_PriceWork*` expand it into two properties (`LootD_AffixFlat`,
+  `Loot_WorkFlatIP`). Python: `rung_props` / `step_props` / `chosen_props` - every ladder-to-
+  property site goes through them; never index `aff["ladder"][k]` as a cost row directly
+  (`rung_row`).
+- **Both halves are stamped** in `LOOT_AFX_*`, so `LOOT_AFX_N` is a *property* count. The Shard of
+  Fate strips both and counts slots with `ForgeCountProps - Loot_PairedFlats` (mirror
+  `paired_flats`); `forge_fate_go` reports affixes the same way.
+- **The forge counts both halves** (admin decision): `ForgeCountProps` is untouched, so a paired
+  legendary can sit at or over a forge's prop cap as an untouched relic. Do not "fix" this by
+  teaching the forge about pairs without the admin's say-so (forge caps are the enforcement).
+- **Augments never upgrade onto a paired rung** (`LootD_AffixAugTop` / `affix_aug_top`): an upgrade
+  swaps one property and never adds a companion. `LootD_AffixStepOf` / `affix_step_of` read only
+  plain rungs. New affixes an augment rolls can still be pairs.
+- **Gems refuse an element the item carries twice** (`Gem_Apply` counts same type+sub permanent
+  properties; mirror `gem_merge(counts=...)`), which also covers paired originals.
+- **Gate:** a pair is legal only on type 16, must be `[a dice row, a flat row]` (`cost_labels`
+  NumDice), may not repeat, and each paired rung must beat the rung below it in average damage.
+  The plain part of the ladder is ordered by cost, not damage (+5 sits below 1d6), and is not judged.
+- **Budget side effect:** with a pair costing 4.25 cost units against 2d12's 2.0, an Epic L60 item
+  that rolls two elements often keeps the pair on the first and grinds the second to +1 (the
+  step-down walks the last upside first). Total damage is about what it was (2d12+10 + 1 against
+  2d12 + 2d10). It is the budget doing its job, not a defect.
+
 ## Chests and containers (Phase 3)
 
 ```
@@ -272,6 +305,7 @@ mod_cliententer (10.5 s) ─► gem_login ─► Gem_BeginScan ─► gem_scan_s
   family ladder, or adds it at rung `steps-1`. The **last rung is the cap** - 2d10 damage
   (`iprp_damagecost` row 13) and +16 enhancement/attack are hard gate invariants
   (`GEM_CAP_DAMAGE_ROW`, `GEM_CAP_HIT`). The damage ladder skips flat +5 (`+1..+4, 1d6 .. 2d10`).
+  An element the item already carries twice (a rolled dice+flat pair, see "Paired damage rungs") is refused.
   A value **off** the ladder (+5, 1d4, 2d4, 1d12, +6..) is placed at the highest rung no stronger by
   **average damage** (`LootD_DmgPower`, from `hak_2da/iprp_damagecost.2da`), and the result must be
   stronger - so +5 steps to 1d10. Refusals change nothing and keep the gem.

@@ -1,5 +1,5 @@
 {
- "_doc": "Affixes. name = the plain player-facing name (bin/gen-loot-doc.py prints it in the wiki's enchantment tables); type = itempropdef row (must be in loot_model.SUPPORTED_IP); sub = subtype row (omit when the property has none); ladder = cost-table rows in ascending power; window = [lowest, highest] ladder index at loot level 1 and 60 (linear between); cats = categories it may roll on; weight = relative pick weight; min_level = lowest loot level; group = exclusion group (an item never carries two affixes of one group, so same-type properties never stack); role = upside or downside (a downside is a trade-off - allowed at any tier, admin 2026-11-05); prefix / suffix name the item '<prefix> <base> of <suffix>' (first two upsides). Banned outright (season3-meta-shakeup, devcrit): Haste, Divine damage, critical-hit immunity. max_step (optional, default the ladder top) = the highest ladder index a roll may reach after its rarity's window_shift, and the cap an augment upgrade may raise an existing property to (2026-11-18: +16 enhancement/attack/AC, +12 abilities).",
+ "_doc": "Affixes. name = the plain player-facing name (bin/gen-loot-doc.py prints it in the wiki's enchantment tables); type = itempropdef row (must be in loot_model.SUPPORTED_IP); sub = subtype row (omit when the property has none); ladder = cost-table rows in ascending power (a Damage Bonus rung may be a pair [dice_row, flat_row]: it builds BOTH properties of the same element, e.g. [15, 20] = 2d12 + 10, and counts as ONE affix slot in the roller, augments and the Shard of Fate - the forge still counts two; admin 2026-11-28); window = [lowest, highest] ladder index at loot level 1 and 60 (linear between); cats = categories it may roll on; weight = relative pick weight; min_level = lowest loot level; group = exclusion group (an item never carries two affixes of one group, so same-type properties never stack); role = upside or downside (a downside is a trade-off - allowed at any tier, admin 2026-11-05); prefix / suffix name the item '<prefix> <base> of <suffix>' (first two upsides). Banned outright (season3-meta-shakeup, devcrit): Haste, Divine damage, critical-hit immunity. max_step (optional, default the ladder top) = the highest ladder index a roll may reach after its rarity's window_shift, and the cap an augment upgrade may raise an existing property to (2026-11-18: +16 enhancement/attack/AC, +12 abilities).",
  "affixes": [
   {
    "id": "enh",
@@ -115,16 +115,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
@@ -154,16 +182,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
@@ -193,16 +249,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
@@ -232,16 +316,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
@@ -271,16 +383,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
@@ -310,16 +450,44 @@
     10,
     11,
     13,
-    15
+    15,
+    [
+     15,
+     2
+    ],
+    [
+     15,
+     4
+    ],
+    [
+     15,
+     16
+    ],
+    [
+     15,
+     18
+    ],
+    [
+     15,
+     20
+    ]
    ],
    "window": {
     "1": [
      0,
      1
     ],
+    "31": [
+     4,
+     6
+    ],
+    "55": [
+     7,
+     10
+    ],
     "60": [
-     8,
-     11
+     11,
+     14
     ]
    },
    "cats": [
