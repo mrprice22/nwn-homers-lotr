@@ -203,6 +203,7 @@
           <li><a href="#loot-levels">Loot levels</a></li>
           <li><a href="#loot-how-rolled">How an item is rolled</a></li>
           <li><a href="#loot-affixes">Every enchantment and its range</a></li>
+          <li><a href="#loot-damage-pairs">Stacked elemental damage</a></li>
           <li><a href="#loot-chests">Chests and containers</a></li>
           <li><a href="#loot-creatures">Creature and boss drops</a></li>
           <li><a href="#loot-augmented">Augmented originals</a></li>
@@ -383,12 +384,12 @@ immunity the same way.
   <thead><tr><th>Enchantment</th><th>Share</th><th>From level</th><th>Level 1</th><th>Level 20</th><th>Level 40</th><th>Level 50</th><th>Level 60</th></tr></thead>
   <tbody>
     <tr><td>Enhancement bonus</td><td>34%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>+6 to +8</td><td>+7 to +10</td><td>+9 to +12</td></tr>
-    <tr><td>Acid damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
-    <tr><td>Cold damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
-    <tr><td>Electrical damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
-    <tr><td>Fire damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
-    <tr><td>Negative energy damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
-    <tr><td>Sonic damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d6 to 2d12</td></tr>
+    <tr><td>Acid damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
+    <tr><td>Cold damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
+    <tr><td>Electrical damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
+    <tr><td>Fire damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
+    <tr><td>Negative energy damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
+    <tr><td>Sonic damage</td><td>7.9%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>1d6 to 1d10</td><td>1d8 to 2d8</td><td>2d12 to 2d12 + 6</td></tr>
     <tr><td>Keen</td><td>6.7%</td><td>10</td><td>&mdash;</td><td>yes</td><td>yes</td><td>yes</td><td>yes</td></tr>
     <tr><td>Massive criticals</td><td>6.7%</td><td>1</td><td>+1 to +2</td><td>+3 to +5</td><td>+5 to 1d10</td><td>1d6 to 2d8</td><td>1d10 to 2d12</td></tr>
     <tr><td>Vampiric regeneration</td><td>5.6%</td><td>5</td><td>&mdash;</td><td>+1 to +3</td><td>+2 to +5</td><td>+3 to +6</td><td>+4 to +8</td></tr>
@@ -638,6 +639,26 @@ immunity the same way.
 </details>
 <!-- /loot:affixes -->
 
+<h3 id="loot-damage-pairs">Stacked elemental damage</h3>
+<p>Above <strong>2d12</strong>, a rolled weapon's fire, cold, acid, electrical, sonic or negative energy
+damage keeps climbing by <strong>stacking a flat bonus of the same element on top of the dice</strong>:
+2d12 + 2, + 4, + 6, + 8 and, at the very top, <strong>2d12 + 10</strong>. On the item that shows as two
+lines (<em>Fire 2d12</em> and <em>Fire 10</em>), and both hit on every swing.</p>
+<ul>
+  <li><strong>One enchantment, not two.</strong> The pair is a single enchantment as far as rolled loot is
+  concerned: it takes one of the item's enchantment slots, gives one name word, and a
+  <a href="#fate-token">Shard of Fate</a> counts and re-rolls it as one.</li>
+  <li><strong>Who rolls it.</strong> At loot level 60 the elemental damage range is 2d12 to 2d12 + 6. Epic
+  and Legendary items roll above that, up to 2d12 + 10, and can reach the stacked steps a little before
+  level 60.</li>
+  <li><strong>The forge counts both lines.</strong> A forge's enchantment limit counts every line on the
+  item, so a weapon with a stacked pair reaches that limit one enchantment sooner.</li>
+  <li><strong>Gems and augments.</strong> A socket gem cannot be set into an element that already has two
+  lines (it is past the gem's 2d10 cap anyway). An <a href="#loot-augmented">augment</a> can raise an
+  item's own damage as far as 2d12 but never adds the flat half. The new enchantments it adds can
+  still be stacked pairs.</li>
+</ul>
+
 <h3 id="loot-chests">Chests and containers</h3>
 <p>Every ordinary chest, barrel, crate and sack in the world now holds rolled loot instead of BioWare's
 stock treasure. The stock treasure stopped scaling at character level 17, so above that it was mostly junk.</p>
@@ -770,7 +791,9 @@ it cannot be set, you keep it and are told why.</p>
   never lowers what the item already has.</li>
   <li><strong>Caps.</strong> A gem can raise elemental damage up to <strong>2d10</strong> and enhancement or
   attack bonus up to <strong>+16</strong>. Armour Class and ability bonuses stop at +10 and saving throws
-  at +8. A gem that would not make the item any stronger is refused.</li>
+  at +8. A gem that would not make the item any stronger is refused, and so is a damage gem on an
+  element the item already carries twice (dice plus a flat bonus, see
+  <a href="#loot-damage-pairs">Stacked elemental damage</a>).</li>
   <li><strong>The damage steps</strong> are +1, +2, +3, +4, 1d6, 1d8, 1d10, 2d6, 2d8, 2d10. A flat +5 counts
   as better than 1d8, so one step takes it to 1d10.</li>
   <li><strong>Where gems fit.</strong> Damage gems go into melee weapons. Enhancement / attack gems go
