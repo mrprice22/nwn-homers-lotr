@@ -12244,17 +12244,40 @@ ideas:
     title: "Stats: log every boss kill (who, party, when, fight length)"
     group: progression
     epic: season3-launch
-    status: confirmed
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
-    notes: "<div>Season 3 logs each boss kill, for fastest-kill and boss-kills-per-week records.</div>"
-    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table boss_kills(resref, at, killer_uuid, killer_cdkey, party_uuids, fight_s). Only resrefs in the boss registry (brd_db.nss / respawndb.boss_registry). fight_s = death time - first-damaged time (stamp a local int on the boss at first damage; the bestiary OnDamaged wrapper bst_install is the existing hook). Enables: fastest kill per boss, most boss kills, boss kills per week. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    date: "2026-11-29"
+    commit: 853ed25a645
+    docs: none
+    notes: "<div>Season 3 now records every boss kill: who landed it, who fought alongside them, and how long the fight took. Each boss's wiki page shows its <b>fastest kill</b>, and the Bosses index gains a Fastest kill column.</div>"
+    impl_notes: "Collector rules (all C-items): one new PER-SEASON campaign DB statsdb (never shared, never symlinked); DDL in a Stats_InitDb() called from onmoduleload.nss, never on the login frame (see reference memory 'DDL off the login frame'); no reserved table names (meta, db, migrations); no per-hit writes - boss kills per event, everything else one upsert into a per-day rollup; record admin characters but exclude them at read time (admindb.admins). Include-heavy: test-build with repack-homers-lotr-clean and confirm with strings on the dependent .ncs (CLAUDE.md 'Editing a .nss include'). Ship a reader for the new table in nwn_manager (wiki stat/award or Season Trends series). Must be on dev BEFORE the S3 promote (s3-promote depends on it): a collector only counts from the day it exists. Table boss_kills(resref, at, killer_uuid, killer_cdkey, party_uuids, fight_s). Only resrefs in the boss registry (brd_db.nss / respawndb.boss_registry). fight_s = death time - first-damaged time (stamp a local int on the boss at first damage; the bestiary OnDamaged wrapper bst_install is the existing hook). Enables: fastest kill per boss, most boss kills, boss kills per week. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><b>Shipped 2026-11-29</b> — dev <code>853ed25a645</code>, nwn_manager <code>ffb8b13</code> (pushed).</div><ul><li>New include stats_boss_inc.nss (StatsBoss_InitDb / StatsBoss_NoteDamage / StatsBoss_Record) writes statsdb.boss_kills(id, at, resref, boss_resref, boss_name, area, killer_uuid/cdkey/player/name, is_dm, party_n, solo, party_uuids/party_cdkeys/party_names as JSON arrays, started_at, fight_s, resets). Callers: onmoduleload (InitDb after StatsLvl_InitDb), bst_ondamage (stamp sbk_t0 from NWNX_Util_GetHighResTimeStamp before ENR_OnBossDamaged, PC-attributed branch, no DB write), bst_ondeath (row written after the killing blow is folded into bst_ctrb_N). bst_ondamage/bst_ondeath are standalone scripts installed at runtime by bst_install, not includes, so no clean repack was needed.</li><li>Registry membership: existing ENR_IsRegistryBoss() (one respawndb lookup per life, cached as enr_isboss); generated block untouched. Party = the bestiary's own list (valid, PC, non-DM contributors), so the wiki agrees with the bestiary.</li><li><b>Fight clock:</b> restarts on ENR_DoReset (the enr_snap marker is deleted on a full reset; the next hit re-stamps and increments resets); a leash home keeps its wounds and its clock; a first-hit kill stores fight_s NULL and never counts as a record. Known limit: a reset does not clear the bestiary contributor list, so a pre-reset fighter is still listed in the party.</li><li>Reader nwn_wiki/players/bosskills.py (loaded independently of the vault, reads admindb itself; also in nwn-wiki-activity; no-op without statsdb): 'Fastest kill' line on each boss creature page and a Fastest kill column on the Bosses index. A record needs a fight clock, a non-DM killing blow and no admin anywhere in the party. Most-boss-kills HoF machinery is wired but BOSS_AWARDS ships empty pending a name (design question).</li><li>Verified: gated repack 42/42 smoke incl. check_boss_registry (82 bosses), 0 errored; rebuild-and-arm exit 0; installed module: onmoduleload 2x boss_kills, bst_ondeath INSERT + sbk_t0, bst_ondamage sbk_t0 + enr_snap; bin/check-stale-ncs.py --include stats_boss_inc.nss: all 3 match a fresh compile. Synthetic test covers solo, party, admin in party, DM blow, no clock, reset, freeze cutoff, no statsdb.</li><li>Not done, proposed no for now: a zero-resets or minimum-length rule for records (a reset already restarts the clock); a separate fastest-solo line (the line already says solo or party). Boss kills per week for Season Trends belongs to wiki-season-trends-more (needs a stats_db path in seasons.json).</li></ul>"
+    design_questions:
+      - question: "Hall of Fame award for most boss kills (the machinery is built and tested; it ships switched off). Proposed: id boss-slayer, title 'Boss Slayer', blurb 'Most registry bosses slain, solo or in a party.', shown as 'N boss kills'; every non-admin party member is credited once per kill, kills where a DM landed the blow are skipped, and a HoF freeze counts only kills before its date. No such award exists today (checked render/achievements.py). Approve as written (turning it on is uncommenting one row in BOSS_AWARDS), or choose another name / crediting rule?"
+        status: open
+        answer: null
     manual_steps:
       - step: "Kill a registry boss on dev (solo, then in a party) and check statsdb.boss_kills: party members listed, fight length plausible."
         status: open
         kind: uat
         tester: "level 60 melee"
+      - step: "UAT: kill a registry boss as a party where everyone lands damage. statsdb.boss_kills gets ONE row (not one per member), solo=0, and every damaging character is in party_names."
+        status: open
+        kind: uat
+        tester: "2+ players"
+      - step: "UAT: kill an ordinary non-registry creature. boss_kills gains no row."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: damage a registry boss, leave the area until it resets (30 min, it shouts), come back and kill it. The row has resets=1 and fight_s counts only the second fight."
+        status: open
+        kind: uat
+        tester: "level 60"
+      - step: "UAT: after the next nightly wiki refresh, a killed boss's creature page shows a Fastest kill line and the Bosses index shows a Fastest kill column. A kill with an admin character in the party never sets the record."
+        status: open
+        kind: uat
+        tester: "admin"
   - id: stat-daily-rollups
     title: "Stats: daily kill and death counts per character"
     group: progression
