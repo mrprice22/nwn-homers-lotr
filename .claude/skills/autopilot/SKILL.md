@@ -5,7 +5,12 @@ description: Run the unattended roadmap autopilot loop — pick roadmap.yaml ite
 
 # Autopilot
 
-Read **CLAUDE-autopilot.md** (repo root) and execute its loop exactly. Summary of what
+Read **CLAUDE-autopilot.md** (repo root) and execute its loop exactly.
+
+**Arguments.** `/autopilot epic:<id>` (e.g. `/autopilot epic:season3-launch`) runs the
+loop in the runbook's **Scoped mode**: only that epic's items, `depends_on` honoured,
+`planned` items left to the admin, `~/GIT/nwn_manager` in scope for wiki items, stop when
+nothing in the epic is workable. No argument = the normal whole-backlog loop. Summary of what
 you're signing up for (the runbook is authoritative — read it in full before starting):
 
 0. **Reconcile first**: check `autopilot-wip.md` + `git status` for a previous run cut

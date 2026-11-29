@@ -45,6 +45,38 @@ The loop is designed to survive context compaction and long runs. Two rules:
   obviously-mechanical items (a typo fix, a single-value tweak) may be done inline by the
   orchestrator instead — don't pay a subagent spin-up for a one-liner.
 
+## Scoped mode — `/autopilot epic:<id>`
+
+Added 2026-11-29 for the Season 3 launch (`epic: season3-launch`). When the run is
+started with a scope (`/autopilot epic:<id>`, or "autopilot, scoped to epic X"), the loop
+below runs **unchanged except for these rules**, and they win over anything else in this
+document:
+
+- **Only the epic's items exist.** Steps 1 and 2 consider only ideas whose `epic:` equals
+  the scope. Rebalancing (step 2) tops the tiers up from *inside the epic* — never pull a
+  non-epic item up a tier, never touch one's status, notes or steps. Follow-up work you
+  discover may be minted as a new hidden idea **with `epic: <scope>`** if it is genuinely
+  needed for the effort; anything else goes in an existing epic item's `impl_notes` as a
+  suggestion.
+- **Honour `depends_on`.** An item is workable only when every id in its `depends_on` is
+  `implemented` or `deployed`. Pick the smallest workable item; skip the rest silently.
+- **`planned` items in the epic are the admin's.** They hold `kind: admin` cutover steps
+  (stand up a realm, promote, flip roles, move a domain). Never work them, never promote
+  them out of `planned`; their prerequisites are what you build.
+- **Stop** when no epic item is workable (everything left is `planned`, `design`,
+  `manual`, `implemented`, `deployed`, or blocked by an unfinished dependency). Report
+  which items are waiting on what — that list is the admin's to-do.
+- **`~/GIT/nwn_manager` is in scope for wiki items.** Edit, commit with the usual
+  attribution, and push its `main`. Verify with a *targeted* render of the pages you
+  touched into the scratchpad (import the renderer, feed it real data, rasterise any
+  `<svg>` with `magick` and look at it) — **not** a full wiki build, which stays the daily
+  refresh's job. `bin/wiki-golden` is still off-limits without the admin's say-so.
+- **Season repos stay out of bounds** (`_s1`/`_s2`/`_s3`), exactly as in the hard rules —
+  any step that needs one is an admin step on a `planned` item.
+- **Preflight:** before step 0, if `git status --porcelain` shows changes that
+  `autopilot-wip.md` does not account for, **stop and say so** — uncommitted work that
+  is not yours is the admin's in-progress change, not an interrupted item to finish.
+
 ## The loop
 
 Each iteration works exactly **one** item, end to end:
@@ -72,7 +104,8 @@ out of compute). Read `autopilot-wip.md` (repo root) and run `git status --porce
 
 Re-read `roadmap.yaml` fresh (the admin or the roadmap-editor may have changed it since
 the last iteration). Pick one `confirmed` item — smallest / lowest-risk / most
-self-contained first, by judgment.
+self-contained first, by judgment. (Scoped mode: only the epic's items, and only those
+whose `depends_on` are all shipped — see "Scoped mode" above.)
 
 ### 2. Rebalance (only when `confirmed` is empty)
 
@@ -600,6 +633,9 @@ agent cleans it up.
   otherwise commit them.
 
 ## Stopping
+
+In **scoped mode** the stop rule is the one in "Scoped mode" above — the rest of this
+section applies to an unscoped run.
 
 Stop when:
 
