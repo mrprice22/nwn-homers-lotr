@@ -837,12 +837,40 @@ ideas:
   - id: persistant-map-exploration
     title: "Persistant map exploration with xp reward"
     group: quests-areas
-    status: soon
+    status: implemented
     type: Enhancement
     player: "Sync (Shync)"
-    date: "2026-08-28"
+    date: "2026-11-29"
+    commit: 52ffe1b6fea
+    docs: Customizations/Progression.html#map-exploration
     discord: {'thread_id': '1549086808367825039', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549086808367825039'}
-    notes: "<div><div><span><span>Sync</span></span><span><span><i> — </i>7:51 AM</span></span><div><span>Its kind of annoying to lose map clearance all the time so... What about rewarding exploration?</span></div></div><div><div></div></div></div><div><div> <div><span>Saw it in another server so i know it's possible, there was an item that you needed to buy and when you uncovered 80% of each map, you use that item and have that character save the cleared map permanently</span></div></div></div><div><div> <div><span>And give an xp reward according to lvl/cr of the area</span></div></div><div><div></div></div></div><div><div> <div><span>(or just well..... Have all the maps uncovered already by default </span><span><img src=\"https://discord.com/assets/e5bddb2a9171637d.svg\" alt=\"🤣\"></span><span>)</span></div><div><span><br></span></div></div><div><div></div></div></div><div><div><span><span>HomelessSon</span><span><span> [MW], </span></span></span><span><span><i> — </i>11:12 AM</span></span><div><span>That's a fun idea</span></div></div></div>Could also give stats in hall of fame for player with most areas/maps explored"
+    notes: "<div>Your character now remembers its maps. Every tile you uncover is saved with your character and comes back the next time you enter the area, even after a server reset.</div><div>Explore <b>90%</b> of an area and the rest of its map is revealed for good, plus a one-time <b>Explorer XP</b> reward that grows with how dangerous the area is: 500 XP for towns and the easiest areas, up to 5,000 XP for the deadliest. Each character can claim each area once. See <a href=\"Customizations.html#map-exploration\">Map Exploration</a>.</div>"
+    impl_notes: "mapx_inc.nss (+ mapx_enter.nss, mapx_exit.nss). Storage is the PC's own object DB (SqlPrepareQueryObject(oPC)), persisted in the .bic, not a campaign DB: the claim and the XP save together (crash loses both or neither), and it follows the character through the prod-&gt;dev .bic-only vault sync. Table mapx(area PK, state, done_at, xp); state = one '0'/'1' per tile, row-major, read with GetTileExplored and restored with SetTileExplored (adds tiles, never clears, so an old snapshot cannot undo this session's exploration). Not NWNX exploration-state blobs: those overwrite, can't be merged. Hook: leash_to_area.nss now ExecuteScripts mapx_enter for every entering non-DM PC, which snapshots the area just left (MAPX_CUR), restores this one and starts a 30s per-PC scan loop (MAPX_GEN generation counter, DelayCommand owned by the PC). mod_clientexit ExecuteScripts mapx_exit before its ExportSingleCharacter. At &gt;= 90% (area local int MAPX_PCT overrides) MapX_Complete stamps done_at, ExploreAreaForPlayer, GiveXPToCreature (module has no multiclass XP penalty), message + log line [MapX], INSERT OR IGNORE statsdb.area_explored(uuid, area, at, xp, cdkey, player, pc), ExportSingleCharacter. XP = 500 + (lvl-1)*4500/54, rounded to 50, clamped 500..5000, lvl = LootD_AreaLevel (loot_data_inc; 0 for hostile-free areas -&gt; 500). Skipped: dmcloningchamber, dmcontrolroom, dmeventarea, dmhq, appearancechange, area017 (Dungeon Solitaire), prison, plus any area with local int MAPX_SKIP. area025 (Gwathdor Labyrinth) had a blank OnEnter; now leash_to_area. New build gate tests/check_area_enter_hook.py: every area's OnEnter must reach leash_to_area through ExecuteScript chains. Include trap: mapx_inc pulls stats_db + loot_data_inc; built with repack-homers-lotr-clean, verified with strings on onmoduleload/leash_to_area/mod_clientexit/mapx_enter .ncs. No hak/TLK change, no NWSync. Open risk: an area whose map can't physically reach 90% (large walled-off parts) never completes; lower it per area with MAPX_PCT."
+    manual_steps:
+      - step: "UAT: in a small hostile area you have never explored on this character, walk it until the map is ~90% uncovered. Within 30s the whole map should reveal, the 'You have fully explored ...' message should appear, and the XP should match the area's level (Customizations > Map Exploration table)."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: leave that area and come back. The map is fully revealed at once and no second XP is paid."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: explore about half of a large area, leave, and come back after the dev realm has rebooted. The half you explored is still uncovered."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: fully explore a town or inn (no hostiles): 500 XP."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: walk around a skipped area (e.g. the Appearance Changer): no message and no XP."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "UAT: log out partway through exploring an area and log back in. At most ~30s of exploration is lost, and a statsdb.area_explored row exists for every completion so far."
+        status: open
+        kind: uat
+        tester: "any"
   - id: the-fell-beast-attacks
     title: "The Fell Beast attacks Kalrun the Deathless"
     group: bosses
@@ -11930,6 +11958,12 @@ ideas:
       - author: "Sync Bot"
         date: "2026-11-18"
         text: "Discord — HomelessSon in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nThere are two new separate guards, and either one would have prevented this case:\n  - Any damage, from anyone or anything, now cancels a pending reset. bst_ondamage.nss reports it  before it checks for a player.\n  - A boss can't reset while any living player is in its area. It checks again every 60 seconds. The  first time a reset is blocked, it writes ENR: reset deferred for <boss> … player <name> in area  to the server log."
+      - author: "Sync Bot"
+        date: "2026-11-29"
+        text: "Discord — Cortez/HayLey in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- (Captura_de_tela_2026-11-15_181114.png — not rehosted; see the thread, the Discord link expires)"
+      - author: "Sync Bot"
+        date: "2026-11-29"
+        text: "Discord — Cortez/HayLey in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- https://img.homerslotr.com/discord/d0/d0d9bbfbd878e703d65d056bf50273ef.webp"
   - id: lo-augment-originals
     title: "Keep the original loot and augment it with random enchantments, plus more random drops"
     group: items-gear
@@ -12510,3 +12544,13 @@ ideas:
         status: open
         kind: uat
         tester: "any"
+  - id: stat-explorer-award
+    title: "Stats: Explorer ranking on the wiki from statsdb.area_explored"
+    group: progression
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
+    notes: "<div>A wiki ranking (and a possible Hall of Fame award) for the characters who have fully explored the most areas.</div>"
+    impl_notes: "Reader only, in GIT/nwn_manager (bin/nwn_wiki): rank characters by COUNT(*) from statsdb.area_explored (one row per character per fully-explored area, written by mapx_inc MapX_RecordStat since persistant-map-exploration). Exclude admins at read time against admindb.admins by cdkey, as CLAUDE-stats.md requires. Optionally show a reachable-area denominator from module-index/area_paths.json. Overlaps stat-quest-area-log's area_first (first VISIT); this one counts full EXPLORATION."
