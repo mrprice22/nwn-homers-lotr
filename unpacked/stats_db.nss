@@ -60,4 +60,22 @@ void Stats_InitDb()
     q = SqlPrepareQueryCampaign(STATS_DB,
         "CREATE INDEX IF NOT EXISTS chest_events_item ON chest_events(item_uuid)");
     SqlStep(q);
+
+    // --- Map exploration (roadmap: persistant-map-exploration; writer
+    // mapx_inc MapX_RecordStat) ---
+    // One row per character per area the first time it is fully explored
+    // (90% of tiles). at = unix seconds; xp = the one-time reward paid. The
+    // gameplay record lives in the character's own DB; this is the wiki's
+    // Explorer ranking source.
+    q = SqlPrepareQueryCampaign(STATS_DB,
+        "CREATE TABLE IF NOT EXISTS area_explored (" +
+        "uuid TEXT NOT NULL," +
+        "area TEXT NOT NULL," +
+        "at INTEGER NOT NULL," +
+        "xp INTEGER," +
+        "cdkey TEXT," +
+        "player TEXT," +
+        "pc TEXT," +
+        "PRIMARY KEY (uuid, area))");
+    SqlStep(q);
 }

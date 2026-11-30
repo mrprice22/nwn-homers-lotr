@@ -19,6 +19,15 @@ void main()
     object oCre = GetEnteringObject();
 
     if (GetObjectType(oCre) != OBJECT_TYPE_CREATURE) return;
+
+    // Players: persistent map exploration + exploration XP (mapx_inc.nss).
+    // Every area's OnEnter reaches this script (tests/check_area_enter_hook.py),
+    // which is why the hook lives here. mapx_enter skips DMs and possessions.
+    if (GetIsPC(oCre) && !GetIsDM(oCre))
+    {
+        ExecuteScript("mapx_enter", OBJECT_SELF);
+        return;
+    }
     if (GetIsPC(oCre) || GetIsDM(oCre) || GetIsDMPossessed(oCre)) return;
 
     // Bestiary kill-tracking safety net: ensure the OnDamaged/OnDeath wrappers

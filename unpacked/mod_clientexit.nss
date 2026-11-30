@@ -48,6 +48,9 @@ void main()
     // a guard with no ticker behind it wedges decay permanently. mod_cliententer
     // clears it again on the way in - this just stops it ever being stored.
     FAT_ClearTickGuard(PC);
+    // Persistent map exploration: snapshot the current area's map into the
+    // character DB before the export below (mapx_inc.nss).
+    ExecuteScript("mapx_exit", PC);
     // Force BIC write so the amulet (if any) and any other inventory /
     // BIC-resident state from this session survive a logout that beats
     // the next pc_export_inc auto-save tick.

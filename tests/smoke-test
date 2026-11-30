@@ -22,6 +22,14 @@ else
   rc=1
 fi
 
+echo "[smoke-test] running: area OnEnter hook coverage…"
+if python3 "$HERE/check_area_enter_hook.py"; then
+  echo "ok: area OnEnter hook coverage"
+else
+  echo "fail: area OnEnter hook coverage"
+  rc=1
+fi
+
 echo "[smoke-test] running: forge disenchant wiring…"
 if python3 "$HERE/check_forge_disenchant.py"; then
   echo "ok: forge disenchant wiring"
