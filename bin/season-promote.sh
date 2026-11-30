@@ -101,6 +101,9 @@ PROMOTE=(
   systemd           # unit templates (instance name comes from the directory)
   csharp            # Anvil plugin source
   hak_2da           # 2da sources for lotr_rules.hak
+  loot              # rolled-loot tables (CLAUDE-loot.md): source of the generated
+                    # loot_data_inc.nss AND read by the check_loot_tables gate, so a
+                    # season without it cannot repack (S3 go-live, 2026-11-29)
   docs.manual       # hand-written wiki pages folded into docs/ at build
   wiki-theme        # wiki styling
   .nwnx_includes    # NWNX script headers the compiler needs
