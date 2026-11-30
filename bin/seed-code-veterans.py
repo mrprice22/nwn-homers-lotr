@@ -7,9 +7,18 @@ login name changes in seconds, but a CD key does not. The script reads that list
 from the `veterans` table of the realm's own `coderedeem` campaign DB. This
 script fills it from what earlier seasons left on disk:
 
-  * `<NWN_RUN_DIR>/activity-sessions.json`: every session's login name + CD key
+  * `<NWN_RUN_DIR>/activity-sessions.json`: every session's login name + CD key,
+    with the time it joined
   * `<NWN_HOME_DIR>/servervault/<CDKEY>/`: every account that ever saved a
-    character (this reaches back before the activity log began)
+    character (this reaches back before the activity log began); dated by the
+    directory's birth time
+
+**Only accounts first seen BEFORE `--cutoff` (default 2026-11-22) are veterans.**
+Anyone who first joined on or after it still counts as new, so the late-S2
+arrivals can redeem the code. A name or key with no date at all (a vault dir
+whose birth time the filesystem cannot report) counts as a veteran: when in
+doubt, refuse. `NEWCOMER_OVERRIDES` below lists the accounts the admin has
+ruled new despite older history.
 
     python3 bin/seed-code-veterans.py                       # dry run, this realm
     python3 bin/seed-code-veterans.py --apply               # write it
@@ -18,7 +27,9 @@ script fills it from what earlier seasons left on disk:
 **Run it again after the go-live DB wipe.** That wipe deletes `coderedeem`
 along with this table, and the code fails closed on an empty table ("isn't
 available yet"), so it can never treat every account as new. Re-running is
-harmless: rows are upserted and nothing is deleted.
+harmless: the table is replaced wholesale in one transaction, so a rule change
+(a later cutoff, a new override) also takes rows OUT. The table is purely
+derived; nothing else writes it.
 
 Nothing leaves the box, and the shared DBs (meritdb/admindb) are never
 touched. `coderedeem` is per-realm.
@@ -30,13 +41,28 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 GIT_ROOT = REPO.parent
 DEFAULT_SOURCES = ("nwn_homers_lotr_s1", "nwn_homers_lotr_s2")
 CDKEY_RE = re.compile(r"^[A-Z0-9]{8}$")
+
+# First seen on or after this date (server local time) = new to Middle-earth.
+DEFAULT_CUTOFF = "2026-11-22"
+
+# Accounts the admin ruled new even though they show older history. Matched
+# exactly like the in-game check: lowercased login name, uppercased CD key.
+# List both the name and the key, or the other one still refuses.
+NEWCOMER_OVERRIDES = {
+    # Dungeon_Denizon: first S2 login 2026-11-22, but one hour on S1 on
+    # 2026-06-23 (a character named "muler"). Admin ruled new, 2026-11-29.
+    ("name", "dungeon_denizon"),
+    ("cdkey", "UP6AJCKH"),
+}
 
 # Must match EnsureSchema() in unpacked/code_redeem.nss.
 SCHEMA = (
@@ -70,11 +96,28 @@ def load_env(repo: Path) -> dict[str, str]:
     return out
 
 
-def collect(repo: Path) -> tuple[set[str], set[str]]:
-    """(names, cdkeys) seen on one earlier season's realm."""
+def note(seen: dict[str, str], value: str, when: str) -> None:
+    """Keep the EARLIEST time per value; "" (undated) sorts first, so it wins."""
+    if value not in seen or when < seen[value]:
+        seen[value] = when
+
+
+def birth_time(path: Path) -> str:
+    """ISO local time the directory was created, or "" when the FS can't say."""
+    try:
+        out = subprocess.run(["stat", "-c", "%W", str(path)], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        epoch = int(out)
+    except (subprocess.CalledProcessError, ValueError, OSError):
+        return ""
+    return datetime.fromtimestamp(epoch).isoformat(timespec="seconds") if epoch > 0 else ""
+
+
+def collect(repo: Path) -> tuple[dict[str, str], dict[str, str]]:
+    """({name: first seen}, {cdkey: first seen}) on one earlier season's realm."""
     env = load_env(repo)
-    names: set[str] = set()
-    keys: set[str] = set()
+    names: dict[str, str] = {}
+    keys: dict[str, str] = {}
     run_dir = env.get("NWN_RUN_DIR")
     home_dir = env.get("NWN_HOME_DIR")
     if not run_dir or not home_dir:
@@ -85,10 +128,11 @@ def collect(repo: Path) -> tuple[set[str], set[str]]:
         for s in json.loads(sessions.read_text(encoding="utf-8")).get("sessions", []):
             name = (s.get("player") or "").strip().lower()
             key = (s.get("cdkey") or "").strip().upper()
+            when = (s.get("join") or "").strip()
             if name:
-                names.add(name)
+                note(names, name, when)
             if CDKEY_RE.match(key):
-                keys.add(key)
+                note(keys, key, when)
     else:
         print(f"  warning: {sessions} not found", file=sys.stderr)
 
@@ -96,7 +140,7 @@ def collect(repo: Path) -> tuple[set[str], set[str]]:
     if vault.is_dir():
         for d in vault.iterdir():
             if d.is_dir() and CDKEY_RE.match(d.name.upper()):
-                keys.add(d.name.upper())
+                note(keys, d.name.upper(), birth_time(d))
     else:
         print(f"  warning: {vault} not found", file=sys.stderr)
     return names, keys
@@ -110,18 +154,39 @@ def main() -> int:
     ap.add_argument("--source", action="append",
                     help="earlier-season repo name under ~/GIT (repeatable; "
                          f"default: {', '.join(DEFAULT_SOURCES)})")
+    ap.add_argument("--cutoff", default=DEFAULT_CUTOFF,
+                    help="first seen on or after this YYYY-MM-DD = still new "
+                         f"(default: {DEFAULT_CUTOFF})")
     ap.add_argument("--apply", action="store_true", help="write (default: dry run)")
     args = ap.parse_args()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.cutoff):
+        ap.error("--cutoff must be YYYY-MM-DD")
 
-    names: set[str] = set()
-    keys: set[str] = set()
+    names: dict[str, str] = {}
+    keys: dict[str, str] = {}
     for src in args.source or DEFAULT_SOURCES:
-        repo = GIT_ROOT / src
-        n, k = collect(repo)
+        n, k = collect(GIT_ROOT / src)
         print(f"{src}: {len(n)} login names, {len(k)} CD keys")
-        names |= n
-        keys |= k
+        for v, w in n.items():
+            note(names, v, w)
+        for v, w in k.items():
+            note(keys, v, w)
     print(f"total (deduped): {len(names)} login names, {len(keys)} CD keys")
+
+    seen = [("name", v, w) for v, w in names.items()] + \
+           [("cdkey", v, w) for v, w in keys.items()]
+    rows = sorted((k, v) for k, v, w in seen
+                  if w < args.cutoff and (k, v) not in NEWCOMER_OVERRIDES)
+    newcomers = sorted((r for r in seen if (r[0], r[1]) not in set(rows)),
+                       key=lambda r: (r[2], r[0], r[1]))
+    print(f"veterans (first seen before {args.cutoff}): {len(rows)} rows")
+    print(f"still new ({len(newcomers)}):")
+    for kind, value, when in newcomers:
+        why = "override" if (kind, value) in NEWCOMER_OVERRIDES else f"first seen {when}"
+        print(f"  {kind:5}  {value:24}  {why}")
+    if not rows:
+        print("refusing to write an empty table", file=sys.stderr)
+        return 1
 
     env = load_env(args.realm.resolve())
     home = env.get("NWN_HOME_DIR")
@@ -130,7 +195,7 @@ def main() -> int:
         return 1
     db = Path(home) / "database" / "coderedeem.sqlite3"
     if not args.apply:
-        print(f"would upsert into {db} (dry run; pass --apply)")
+        print(f"would replace the veterans table in {db} (dry run; pass --apply)")
         return 0
 
     db.parent.mkdir(parents=True, exist_ok=True)
@@ -139,14 +204,12 @@ def main() -> int:
         for stmt in SCHEMA:
             con.execute(stmt)
         with con:
-            con.executemany("INSERT OR IGNORE INTO veterans(kind, value) VALUES('name', ?)",
-                            [(n,) for n in sorted(names)])
-            con.executemany("INSERT OR IGNORE INTO veterans(kind, value) VALUES('cdkey', ?)",
-                            [(k,) for k in sorted(keys)])
-        rows = con.execute("SELECT kind, COUNT(*) FROM veterans GROUP BY kind").fetchall()
+            con.execute("DELETE FROM veterans")
+            con.executemany("INSERT INTO veterans(kind, value) VALUES(?, ?)", rows)
+        counts = con.execute("SELECT kind, COUNT(*) FROM veterans GROUP BY kind").fetchall()
     finally:
         con.close()
-    print(f"wrote {db}: " + ", ".join(f"{k}={c}" for k, c in rows))
+    print(f"wrote {db}: " + ", ".join(f"{k}={c}" for k, c in counts))
     return 0
 
 

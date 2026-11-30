@@ -8,7 +8,8 @@
 // Codes are matched case-insensitively.
 //
 // A code can also be refused for a particular player before it is spent: see
-// GetCodeRefusal() (NewToMiddleEarth is for accounts never seen in S1/S2).
+// GetCodeRefusal() (NewToMiddleEarth is for accounts first seen
+// on or after 2026-11-22: see bin/seed-code-veterans.py).
 
 #include "chisel_inc"
 #include "loot_inc"
@@ -127,7 +128,8 @@ void EnsureSchema()
         " PRIMARY KEY (code, cdkey))");
     SqlStep(q);
 
-    // Accounts seen in earlier seasons: kind 'name' = lowercased login
+    // Accounts first seen in an earlier season before the seeder's cutoff
+    // (2026-11-22, so late-S2 arrivals still count as new): kind 'name' = lowercased login
     // name, kind 'cdkey' = uppercased public CD key. Seeded out of band by
     // bin/seed-code-veterans.py (re-run it after the go-live DB wipe).
     q = SqlPrepareQueryCampaign(CODE_DB,

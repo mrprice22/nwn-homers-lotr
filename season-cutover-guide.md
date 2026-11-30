@@ -211,12 +211,13 @@ can never double-grant an account-wide reward. Keep it that way: a code that eve
 writes `meritdb` would become re-claimable each season — don't add one.
 
 **New-player-only codes** (`NewToMiddleEarth`, Season 3) read a third table in the
-same DB, `coderedeem.veterans` (login names + CD keys seen in earlier seasons),
+same DB, `coderedeem.veterans` (login names + CD keys first seen in earlier seasons
+*before* the seeder's `--cutoff`, 2026-11-22 for S3, minus its `NEWCOMER_OVERRIDES`),
 filled by `bin/seed-code-veterans.py`. Because it lives in `coderedeem`, **the
 go-live wipe deletes it too**: re-run `python3 bin/seed-code-veterans.py --realm
 ../nwn_homers_lotr_s<N+1> --apply` after the wipe. Until you do, the code fails
 closed ("isn't available yet") rather than treating every account as new. For a
-later season, add the season just ended with `--source`.
+later season, add the season just ended with `--source` and move `--cutoff`.
 
 ### Why `houses` rides along with the admin whitelist
 
