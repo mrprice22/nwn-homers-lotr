@@ -249,6 +249,7 @@ fi
 case "$ROLE" in
   live) want_slice=nwnlive.slice ;;
   dev|test) want_slice=nwndev.slice ;;
+  archive) want_slice=nwnarchive.slice ;;
   *) want_slice=app.slice ;;
 esac
 slice=$(unit_prop "$SERVER_UNIT" Slice)

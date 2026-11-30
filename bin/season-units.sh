@@ -37,6 +37,7 @@ SRC="$PROJECT_ROOT/systemd"
 # realm in a default slice at neutral weight, silently unprioritised.
 SLICES=(
   "nwnlive.slice"
+  "nwnarchive.slice"
   "nwndev.slice"
 )
 TEMPLATES=(
@@ -250,8 +251,14 @@ case "${SEASON_ROLE:-}" in
     ROLE_COMMENT="# Instance role: DEV/TEST -- rides with the build tooling."
     SLICE=nwndev.slice
     ;;
+  archive)
+    # Superseded but possibly still serving players (an archived season keeps
+    # running after a cutover): a middle weight, below live, far above dev.
+    ROLE_COMMENT="# Instance role: ARCHIVE -- may still have players. Below live, above dev."
+    SLICE=nwnarchive.slice
+    ;;
   *)
-    # archive, or unset: leave it in the default app.slice at kernel default.
+    # unset: leave it in the default app.slice at kernel default.
     # Never below default -- an inverted weight on the game server is the bug
     # this whole file exists to undo.
     ROLE_COMMENT="# Instance role: ${SEASON_ROLE:-unset} -- default slice, neutral."

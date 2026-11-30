@@ -1,0 +1,19 @@
+[Unit]
+Description=NWN archived-but-running season — resource slice (players may still be on it)
+Documentation=file://%h/GIT/nwn_homers_lotr/CLAUDE.md
+
+# Companion to nwnlive.slice -- see that file for why the weights live on a
+# slice rather than on the service unit (podman --cgroups=split overwrites
+# service-level CPUWeight/IOWeight at every container start; it never touches
+# the slice).
+#
+# An `archive` season keeps serving players after a cutover (Season 2 stays open
+# beside Season 3), so it must not fall to app.slice's 100: next to the live
+# season's 10000 that is ~1% of a contended CPU, which is lag. A middle weight:
+# the live season still wins 4:1, and both outrank the dev realm (30) and the
+# build tooling (background.slice, 10-30) by two orders of magnitude.
+
+[Slice]
+CPUWeight=2500
+IOWeight=500
+MemoryLow=1000M

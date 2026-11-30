@@ -70,3 +70,6 @@ tunnel.env
 # music/tracks.json and hak_music/ambientmusic.2da ARE tracked — they are text,
 # and tracks.json is what keeps a track's resref and 2DA row stable forever.
 /music/bmu/
+
+# wrangler CLI cache (account id); created by `wrangler deploy`/`secret put`
+.wrangler/

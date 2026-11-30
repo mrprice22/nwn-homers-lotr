@@ -224,6 +224,7 @@ spindle has not gone away; it is just no longer in the path of a player's frame.
 | Workload | Where it runs | Weight |
 |---|---|---|
 | `SEASON_ROLE=live` server | **`nwnlive.slice`** | `CPUWeight=10000`, `IOWeight=1000`, `MemoryLow=1500M` |
+| `SEASON_ROLE=archive` server | **`nwnarchive.slice`** | `CPUWeight=2500`, `IOWeight=500`, `MemoryLow=1000M` — a superseded season that still has players (S2 beside S3); `app.slice`'s 100 would be ~1% of a contended CPU |
 | `SEASON_ROLE=dev` server | **`nwndev.slice`** | `CPUWeight=30` — rides with the tooling by choice |
 | wiki build, NWSync rehash | `background.slice` via `nwn_manager/bin/lowprio` | `CPUWeight=10`, `IOWeight=10`, `ionice idle` |
 | repack, smoke tests, backup | in-process `renice 19` + `ionice -c3` | inherited by nasher + the gates |
