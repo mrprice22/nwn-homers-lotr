@@ -11,6 +11,7 @@ SCRIPT = Path(__file__).parent.parent / "unpacked" / "code_redeem.nss"
 # Descriptions inferred from the ApplyCodeBenefit block.
 # Each entry is (pattern-to-match-in-benefit-block, human-readable note).
 BENEFIT_PATTERNS = [
+    (r'Loot_RollProfile\((\d+),\s*"([^"]+)"', lambda m: f'Rolls a "{m.group(2)}" loot drop at level {m.group(1)} (new players only)'),
     (r'SetXP\(oPC,\s*(\d+)\)',         lambda m: f"Sets XP to {int(m.group(1)):,}"),
     (r'GiveXPToCreature\(oPC,\s*(\d+)\)', lambda m: f"Grants {int(m.group(1)):,} XP"),
     (r'CreateItemOnObject\("([^"]+)",\s*oPC\)', lambda m: f'Creates item "{m.group(1)}"'),

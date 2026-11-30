@@ -210,6 +210,14 @@ redemptions are per-season and every current code's reward is character-level
 can never double-grant an account-wide reward. Keep it that way: a code that ever
 writes `meritdb` would become re-claimable each season — don't add one.
 
+**New-player-only codes** (`NewToMiddleEarth`, Season 3) read a third table in the
+same DB, `coderedeem.veterans` (login names + CD keys seen in earlier seasons),
+filled by `bin/seed-code-veterans.py`. Because it lives in `coderedeem`, **the
+go-live wipe deletes it too**: re-run `python3 bin/seed-code-veterans.py --realm
+../nwn_homers_lotr_s<N+1> --apply` after the wipe. Until you do, the code fails
+closed ("isn't available yet") rather than treating every account as new. For a
+later season, add the season just ended with `--source`.
+
 ### Why `houses` rides along with the admin whitelist
 
 `admindb.houses` is the *fulfilment record* for a player home — area tag, home
@@ -919,7 +927,9 @@ failed.
    - Deleting `coderedeem` here **is** the intended reset of promo-code *usage*
      (§2). Before the window, run `bin/list-promo-codes.py` and check each code's
      expiry: early-access-only codes should expire ≤ go-live, carried-forward
-     ones should have a future date.
+     ones should have a future date. **Then re-seed the new-player list**
+     (`bin/seed-code-veterans.py --realm <new season repo> --apply`, §2): the
+     wipe took `coderedeem.veterans` with it.
 
 4. **Flip the role.** In `_s<N+1>/server.env`:
 
@@ -1194,7 +1204,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] Season N+1's vault (`servervault`/`dmvault`/`localvault`) + all `*.sqlite3` except merit **and admin** + run-dir `logs*`/`activity-sessions.json`/`currentgame.*` cleared
 - [ ] Clear verified (§7a): `database/` holds only `meritdb`+`admindb` symlinks, vault empty, no `logs.N`
 - [ ] Both shared symlinks confirmed intact — admin access carries over, no re-seed needed
-- [ ] Promo codes reviewed (`bin/list-promo-codes.py`): expiries right for the new season; `coderedeem` usage reset by the clear
+- [ ] Promo codes reviewed (`bin/list-promo-codes.py`): expiries right for the new season; `coderedeem` usage reset by the clear; `bin/seed-code-veterans.py --apply` re-run on the new realm after it
 - [ ] `SEASON_ROLE` flipped: N+1 → `live`, N → `archive`; both `SEASON_WIKI_URL`s updated
 - [ ] **No port edited on either side** — if you changed one, you followed v2 (§1)
 - [ ] `season-brand.py --apply` **and** `season-profile.py --apply` run in **both**; both repacked + deployed

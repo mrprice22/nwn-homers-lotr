@@ -6,8 +6,12 @@
 //   1. Add a case to GetCodeExpiration() with its YYYY-MM-DD expiration.
 //   2. Add a matching case to ApplyCodeBenefit() that grants the reward.
 // Codes are matched case-insensitively.
+//
+// A code can also be refused for a particular player before it is spent: see
+// GetCodeRefusal() (NewToMiddleEarth is for accounts never seen in S1/S2).
 
 #include "chisel_inc"
+#include "loot_inc"
 
 const string CODE_DB     = "coderedeem";
 const string CODE_PREFIX = "code:";
@@ -29,6 +33,14 @@ string GetCodeExpiration(string sCodeLower)
     if (sCodeLower == "amuletgift") return "2099-12-31";
     if (sCodeLower == "slottoken") return "2026-08-06";
     if (sCodeLower == "gottahavemoreammo") return "2026-08-08";
+
+    // Season 3 launch (go-live 2026-12-01, all expire 30 days later).
+    // Roadmap: s3-launch-promo-codes.
+    if (sCodeLower == "thirdagedawns") return "2026-12-31";
+    if (sCodeLower == "forgeanew") return "2026-12-31";
+    if (sCodeLower == "secondbreakfast") return "2026-12-31";
+    if (sCodeLower == "thirdagefounder") return "2026-12-31";
+    if (sCodeLower == "newtomiddleearth") return "2026-12-31";
     return "";
 }
 
@@ -74,6 +86,34 @@ int ApplyCodeBenefit(string sCodeLower, object oPC)
         CreateItemOnObject("ammoreplicator", oPC);
         return TRUE;
     }
+    if (sCodeLower == "thirdagedawns")
+    {
+        CreateItemOnObject("lo_fate_shard", oPC);
+        return TRUE;
+    }
+    if (sCodeLower == "forgeanew")
+    {
+        int j;
+        for (j = 0; j < 3; j++) CreateItemOnObject("forgekey", oPC);
+        return TRUE;
+    }
+    if (sCodeLower == "secondbreakfast")
+    {
+        GiveXPToCreature(oPC, 25000);
+        return TRUE;
+    }
+    if (sCodeLower == "thirdagefounder")
+    {
+        CreateItemOnObject("s3founderrod", oPC);
+        return TRUE;
+    }
+    if (sCodeLower == "newtomiddleearth")
+    {
+        // Three rolled items at loot level 40: the chest_high profile is
+        // exactly 3 rolls, rarity floor Uncommon, all categories, steered by
+        // the player's wishlist. (Logged in lootdb as chest_high.)
+        return Loot_RollProfile(40, "chest_high", oPC, oPC) > 0;
+    }
     return FALSE;
 }
 
@@ -86,6 +126,37 @@ void EnsureSchema()
         " redeemed_at TEXT NOT NULL DEFAULT (datetime('now'))," +
         " PRIMARY KEY (code, cdkey))");
     SqlStep(q);
+
+    // Accounts seen in earlier seasons: kind 'name' = lowercased login
+    // name, kind 'cdkey' = uppercased public CD key. Seeded out of band by
+    // bin/seed-code-veterans.py (re-run it after the go-live DB wipe).
+    q = SqlPrepareQueryCampaign(CODE_DB,
+        "CREATE TABLE IF NOT EXISTS veterans (" +
+        " kind TEXT NOT NULL," +
+        " value TEXT NOT NULL," +
+        " PRIMARY KEY (kind, value))");
+    SqlStep(q);
+}
+
+// Returns "" when oPC may redeem sCodeLower, otherwise the message to show.
+// Checked before the benefit is applied, so a refusal is never recorded.
+string GetCodeRefusal(string sCodeLower, object oPC)
+{
+    if (sCodeLower != "newtomiddleearth") return "";
+
+    // Fail closed: an unseeded table must never make everyone look new.
+    sqlquery q = SqlPrepareQueryCampaign(CODE_DB, "SELECT COUNT(*) FROM veterans");
+    if (!SqlStep(q) || SqlGetInt(q, 0) == 0)
+        return "That code isn't available yet.";
+
+    q = SqlPrepareQueryCampaign(CODE_DB,
+        "SELECT 1 FROM veterans WHERE (kind = 'name' AND value = @name)" +
+        " OR (kind = 'cdkey' AND value = @cdkey)");
+    SqlBindString(q, "@name", GetStringLowerCase(GetPCPlayerName(oPC)));
+    SqlBindString(q, "@cdkey", GetStringUpperCase(GetPCPublicCDKey(oPC)));
+    if (SqlStep(q))
+        return "That code is for travellers new to Middle-earth. Welcome back!";
+    return "";
 }
 
 int IsCodeExpired(string sExpDate)
@@ -173,6 +244,13 @@ void main()
     if (HasRedeemed(sCode, sCDKey))
     {
         SendMessageToPC(oPC, "You have already redeemed that code.");
+        return;
+    }
+
+    string sRefusal = GetCodeRefusal(sCode, oPC);
+    if (sRefusal != "")
+    {
+        SendMessageToPC(oPC, sRefusal);
         return;
     }
 
