@@ -285,7 +285,7 @@ fi
 
 # ------------------------------------------------------ 4. port neighbours --
 # Ports belong to environments, and a retired season can hold the same slot
-# (season 1 and season 3 both use 5121 / nwsync 8000). The neighbour must be
+# (season 1 and season 3 both use 5121; S3's NWSync moved to 8003 because icecast holds 8000). The neighbour must be
 # neither enabled nor running, or it races this realm for the port at boot.
 clash=0
 for repo in "$GIT_ROOT"/nwn_homers_lotr*; do

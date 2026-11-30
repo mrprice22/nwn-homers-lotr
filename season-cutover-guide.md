@@ -57,7 +57,9 @@ PORTS        A PORT BELONGS TO AN ENVIRONMENT AND NEVER MOVES.
              5123/udp  = the DEV realm, permanently
              5121/udp  \  the two SEASON SLOTS. A season keeps the slot it is
              5122/udp  /  born in for its whole life, live and archived alike.
-NWSYNC       8002/tcp = dev      8000/tcp = slot A      8001/tcp = slot B
+NWSYNC       8002/tcp = dev      8003/tcp = slot A      8001/tcp = slot B
+             (slot A was 8000 for Season 1; the icecast radio container took 8000,
+             so Season 3 moved to 8003 at go-live, 2026-11-29)
 INSTANCES    dev + at most 2 seasons = 3 servers during an overlap, 2 at rest
 REPOS        nwn_homers_lotr        = the DEV realm. Forever. Never a season.
                                       The only repo development happens in.
@@ -876,7 +878,7 @@ writes, no unit or container starts) and prints PASS/FAIL per check: data dirs a
 volume markers, the shared `meritdb`/`admindb` symlinks, `hak/` `tlk/` `override/`
 and the installed module, `settings.tml` / `anvil/` in the run dir, the instance's
 units and that its slice matches its role, that no other realm sharing its port
-(season 1 shares 5121 / 8000 with season 3) is enabled or running, that only one
+(season 1 shares 5121 with season 3; its NWSync 8000 is now the icecast radio's) is enabled or running, that only one
 repo says `live`, that `SEASON_WIKI_URL` matches `SEASON_ROLE`, and that
 `docs/index.html` is newer than the last promotion. Exit 0 only when nothing
 failed.

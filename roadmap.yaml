@@ -11720,14 +11720,14 @@ ideas:
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
-    date: "2026-11-05"
+    date: "2026-11-29"
     docs: none
     notes: "<div>Season 2's Hall of Fame - top characters, server firsts and bestiary records - recalculated from the final Season 2 data once Season 3 is live.</div>"
     impl_notes: "Decided 2026-11-05 in place of a Season 3 veteran reward (season-cutover-guide.md section 9). Rescoped 2026-11-29 into epic season3-launch: Season 2 keeps running, so this is the FIRST of two freezes ('s3-launch'; the second is s2-final-freeze when S2 retires). The freeze machinery is wiki-hof-frozen-snapshots, the full award set is wiki-hof-award-catalogue. S1 used bin/gen-halloffame.py in _s1 with a 2026-08-13 cutoff. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
     depends_on: ['s3-promote', 'wiki-hof-frozen-snapshots', 'wiki-hof-award-catalogue', 'stat-season-snapshot']
     manual_steps:
-      - step: "On go-live day, before the role flip: bin/season-snapshot.sh ~/GIT/nwn_homers_lotr_s2 --label s3-launch."
-        status: open
+      - step: "On go-live day, before the role flip: bin/season-snapshot.sh ~/GIT/nwn_homers_lotr_s2 --label s3-launch. (2026-11-29: done by hand, bin/season-snapshot.sh is unfinished: ~/OneDrive/Games/NWNHomersLOTR/backups/s2/s3-launch-20261129-231123. The freeze build itself is deferred until the award catalogue ships; build it FROM this snapshot.)"
+        status: done
         kind: admin
       - step: "In _s2: point bin/refresh-homers-lotr-wiki at --seasons ~/GIT/nwn_homers_lotr/seasons.json and --players-snapshot players-snapshot.json, then run the final S2 build with --hof-freeze s3-launch --hof-freeze-date <go-live date> and --publish."
         status: open
@@ -11963,6 +11963,12 @@ ideas:
       - author: "Sync Bot"
         date: "2026-11-18"
         text: "Discord — HomelessSon in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nThere are two new separate guards, and either one would have prevented this case:\n  - Any damage, from anyone or anything, now cancels a pending reset. bst_ondamage.nss reports it  before it checks for a player.\n  - A boss can't reset while any living player is in its area. It checks again every 60 seconds. The  first time a reset is blocked, it writes ENR: reset deferred for <boss> … player <name> in area  to the server log."
+      - author: "Sync Bot"
+        date: "2026-11-29"
+        text: "Discord — Cortez/HayLey in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- (Captura_de_tela_2026-11-15_181114.png — not rehosted; see the thread, the Discord link expires)"
+      - author: "Sync Bot"
+        date: "2026-11-29"
+        text: "Discord — Cortez/HayLey in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- https://img.homerslotr.com/discord/d0/d0d9bbfbd878e703d65d056bf50273ef.webp"
       - author: "Sync Bot"
         date: "2026-11-29"
         text: "Discord — Cortez/HayLey in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- (Captura_de_tela_2026-11-15_181114.png — not rehosted; see the thread, the Discord link expires)"
@@ -12427,63 +12433,72 @@ ideas:
     title: "Season 3 cutover: promote dev to Season 3 and smoke-test it"
     group: progression
     epic: season3-launch
-    status: planned
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
     notes: "<div>Season 3 receives everything on the test realm.</div>"
-    impl_notes: "Admin steps. Launches with everything on dev at go-live (admin decision 2026-11-29). Expect a burst of 'deployed' updates: season-promote.sh runs roadmap-reconcile-deployed.py. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    impl_notes: "Admin steps. Launches with everything on dev at go-live (admin decision 2026-11-29). Expect a burst of 'deployed' updates: season-promote.sh runs roadmap-reconcile-deployed.py. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div>2026-11-29 go-live: promoted dev @c27b5283976 then @7d56dc11658 (the first run lacked loot/, which season-promote.sh's allowlist did not carry: fixed in 84f269da04e). --no-build + repack-homers-lotr-clean (S3's nasher cache dated from Oct 30). 43/43 smoke tests. NWSync built fresh in _s3 (manifest 3326b319eb5b, identical to dev). Players release notes saved to release-notes/s3-launch-players.md (gitignored).</div>"
     depends_on: ['s3-stand-up', 'stat-levelup-log', 'stat-boss-kill-log', 'stat-daily-rollups', 'stat-quest-area-log', 'stat-loot-forge-log', 'wiki-chest-stats', 'wiki-season-registry', 'wiki-season-switcher', 'wiki-hof-frozen-snapshots']
     manual_steps:
       - step: "Commit (and UAT) any dev work in progress - S3 gets everything on dev."
-        status: open
+        status: done
         kind: admin
       - step: "Run python3 bin/gen-release-notes.py --audience players BEFORE promoting (the range is empty afterwards) and keep the output for the launch post."
-        status: open
+        status: done
         kind: admin
       - step: "bin/season-promote.sh --to nwn_homers_lotr_s3 --apply; build the hak, bin/refresh-nwsync in _s3."
-        status: open
+        status: done
         kind: admin
-      - step: "Boot S3 still behind its password, log in as admin: module loads, merit balance reads, statsdb tables created. Stop it."
-        status: open
+      - step: "Boot S3 still behind its password, log in as admin: module loads, merit balance reads, statsdb tables created. Stop it. (2026-11-29: skipped the password-protected smoke boot; S3 went straight to public, module loaded clean, statsdb created at load.)"
+        status: done
         kind: admin
       - step: "Clear S3's test data (runbook section 7 step 3 snippet - never touch the merit/admin symlinks), then run bin/season-golive-check ~/GIT/nwn_homers_lotr_s3 until it passes."
-        status: open
+        status: done
         kind: admin
   - id: s3-go-live
     title: "Season 3 cutover: go live - Season 3 on the apex, Season 2 stays open"
     group: progression
     epic: season3-launch
-    status: planned
+    status: manual
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
     notes: "<div>Season 3 opens to everyone at homerslotr.com. Season 2 stays playable on its own port, with its wiki at season2.homerslotr.com.</div>"
-    impl_notes: "Admin steps, straight to live (no early-access window). S2 role -&gt; archive: still playable, merit shop admin-only (profile default, admin decision 2026-11-29), wiki keeps rebuilding nightly at season2.homerslotr.com, Phase 3 deferred (season-archive-running-docs). meritdb/admindb are shared by S2, S3 and dev: no schema change to either during the overlap. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
+    impl_notes: "Admin steps, straight to live (no early-access window). S2 role -&gt; archive: still playable, merit shop admin-only (profile default, admin decision 2026-11-29), wiki keeps rebuilding nightly at season2.homerslotr.com, Phase 3 deferred (season-archive-running-docs). meritdb/admindb are shared by S2, S3 and dev: no schema change to either during the overlap. Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch.<div><br></div><div>2026-11-29 done: S2 snapshot (hot sqlite .backup of 38 DBs + vault + activity log) at OneDrive backups/s2/s3-launch-20261129-231123; S3 test data cleared, coderedeem.veterans re-seeded; _s3 live (6e7b555e0cf) and _s2 archive (d4165b2a667) + season-brand/profile; seasons.json (6fadfd60a7c); season-units for both, S2 hand-rendered to nwnarchive.slice (its own season-units.sh predates it, so re-running it there reverts to app.slice until S2 is promoted); Who's Online: S3 -&gt; apex, S2 -&gt; season2. (set by hand in server.env, wiki-online-per-season is unfinished). S3 NWSync on 8003 (d759bdea33c). S3 started 23:39.</div>"
     depends_on: ['s2-hall-of-fame-refresh', 'wiki-online-per-season']
     manual_steps:
       - step: "Enable S3's backup unit FIRST (shared-DB backups run only on the live instance), then flip: _s3 SEASON_ROLE=live, SEASON_WIKI_URL=https://homerslotr.com/; _s2 SEASON_ROLE=archive, SEASON_WIKI_URL=https://season2.homerslotr.com/."
-        status: open
+        status: done
         kind: admin
       - step: "Both repos: python3 bin/season-brand.py --apply and python3 bin/season-profile.py --apply; S2 gets wrangler not_found_handling + the --seasons refresh flag by hand. Update dev's seasons.json: S3 live (launch date), S2 archive-running."
-        status: open
+        status: done
         kind: admin
-      - step: "Repack and deploy both; restart S2 when it is empty (reboot-on-empty) - its only visible change is the merit shop going admin-only; re-run season-units.sh for both and give S2's slice a middle weight, not the tooling default."
-        status: open
+      - step: "Repack and deploy both; restart S2 when it is empty (reboot-on-empty) - its only visible change is the merit shop going admin-only; re-run season-units.sh for both and give S2's slice a middle weight, not the tooling default. (2026-11-29: S2 clean-rebuilt and installed, NOT reboot-armed by admin choice: the 03:00 daily reboot loads it and moves it to the new nwnarchive.slice, CPUWeight 2500.)"
+        status: done
         kind: admin
-      - step: "Full S3 wiki build + push (_s3 bin/refresh-homers-lotr-wiki --publish), THEN move homerslotr.com from worker homers-lotr-wiki-s2 to homers-lotr-wiki-s3 and purge the cache; season2.homerslotr.com back on the S2 worker. Who's Online: S3 pushes to the apex, S2 to season2."
-        status: open
+      - step: "Full S3 wiki build + push (_s3 bin/refresh-homers-lotr-wiki --publish), THEN move homerslotr.com from worker homers-lotr-wiki-s2 to homers-lotr-wiki-s3 and purge the cache; season2.homerslotr.com back on the S2 worker. Who's Online: S3 pushes to the apex, S2 to season2. (2026-11-29: S3 full wiki published 23:27; apex moved by the admin; both season repos pushed; S2's wiki rebuilds at the nightly.)"
+        status: done
         kind: admin
-      - step: "Remove NWN_PLAYERPASSWORD from _s3 server.env.local, start S3; verify both realms in the server browser, the same merit balance on both, no cheat chest, no Ping Pong, no wipe notice on S3."
-        status: open
+      - step: "Remove NWN_PLAYERPASSWORD from _s3 server.env.local, start S3; verify both realms in the server browser, the same merit balance on both, no cheat chest, no Ping Pong, no wipe notice on S3. (2026-11-29: password removed and S3 started; the in-game checks are still open.)"
+        status: done
         kind: admin
       - step: "After any S3 database clear and BEFORE posting the launch codes: python3 bin/seed-code-veterans.py --realm ../nwn_homers_lotr_s3 --apply (fills coderedeem.veterans for NewToMiddleEarth; the code says 'isn't available yet' until this runs)."
-        status: open
+        status: done
         kind: admin
-      - step: "Re-text S2's recent_updates board ('Season 3 is live on port 5121; this realm stays open'), post the Discord announcement from the players release notes."
+      - step: "Re-text S2's recent_updates board ('Season 3 is live on port 5121; this realm stays open'), post the Discord announcement from the players release notes. (2026-11-29: S2's board is now the 'Season 3 is live - examine me' sign, as S1's was. Discord post still open: release-notes/s3-launch-players.md.)"
         status: open
         kind: admin
       - step: "Day after launch: Season Trends lists Season 3, the season switcher shows S3 Live / S2 Still open, and season2.homerslotr.com rebuilt overnight."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "Router: forward TCP 8003 to this host. S3's NWSync moved off 8000 (the icecast radio container holds it, tunnelled as stream.homerslotr.com); until the forward exists, clients without the haks cannot download them for Season 3."
+        status: open
+        kind: admin
+      - step: "Log in to Season 3: server browser lists it on 5121 with no password and NWSync downloads; same merit balance as on S2; no cheat gear in the Donations Chest, no Ping Pong, no wipe notice at login; Code:NewToMiddleEarth refused on the admin account."
         status: open
         kind: uat
         tester: "admin"
