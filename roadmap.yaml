@@ -12438,6 +12438,9 @@ ideas:
       - step: "Remove NWN_PLAYERPASSWORD from _s3 server.env.local, start S3; verify both realms in the server browser, the same merit balance on both, no cheat chest, no Ping Pong, no wipe notice on S3."
         status: open
         kind: admin
+      - step: "After any S3 database clear and BEFORE posting the launch codes: python3 bin/seed-code-veterans.py --realm ../nwn_homers_lotr_s3 --apply (fills coderedeem.veterans for NewToMiddleEarth; the code says 'isn't available yet' until this runs)."
+        status: open
+        kind: admin
       - step: "Re-text S2's recent_updates board ('Season 3 is live on port 5121; this realm stays open'), post the Discord announcement from the players release notes."
         status: open
         kind: admin
@@ -12477,3 +12480,33 @@ ideas:
       - step: "Phase 3 (runbook section 8): stop/disable S2's units, archive its GitHub repo, set seasons.json role archived + deep_link false."
         status: open
         kind: admin
+  - id: s3-launch-promo-codes
+    title: "Season 3 launch promo codes"
+    group: progression
+    epic: season3-launch
+    status: implemented
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
+    commit: 7f5bcd74b5e
+    docs: none
+    notes: "<div>Five codes to celebrate Season 3. Type <b>Code:&lt;name&gt;</b> in chat. Each one works once per account, until 31 December 2026.</div><ul><li><b>ThirdAgeDawns</b>: a Shard of Fate</li><li><b>ForgeAnew</b>: three Forgekeys</li><li><b>SecondBreakfast</b>: 25,000 XP</li><li><b>ThirdAgeFounder</b>: the Rod of the Third Age, a keepsake for being there at launch</li><li><b>NewToMiddleEarth</b>: three pieces of level-40 random loot, for travellers who never played Season 1 or 2</li></ul>"
+    impl_notes: "<div>code_redeem.nss: five cases in GetCodeExpiration (literal 2026-12-31, the shape bin/list-promo-codes.py parses) + ApplyCodeBenefit. NewToMiddleEarth = Loot_RollProfile(40, \"chest_high\", oPC, oPC) (3 rolls, rarity floor Uncommon, wishlist-steered; logged in lootdb as chest_high, no loot data change). New GetCodeRefusal() runs after HasRedeemed and before the benefit, so a refusal is never recorded: it refuses when lower(GetPCPlayerName) or upper(GetPCPublicCDKey) is in coderedeem.veterans, and fails closed when that table is empty.</div><div><br></div><div>bin/seed-code-veterans.py fills veterans from S1/S2 activity-sessions.json (player + cdkey) and servervault dir names: 201 names / 183 keys on 2026-11-29. It is per-realm, so the go-live wipe deletes it and it must be re-run (step on s3-go-live; cutover guide section 2 + the Phase 2 checklist). Dev seeded 2026-11-29.</div><div><br></div><div>New blueprint s3founderrod 'Rod of the Third Age' (base 44, PaletteID 4 -&gt; Special &gt; Custom 5, Cursed=1): Cast Spell 1/day Bless (11), Remove Fear (232), Cure Serious Wounds 10 (73), plus Light 5 (163) unlimited. These stats were proposed in the plan and approved with it. No code writes meritdb.</div>"
+    manual_steps:
+      - step: "ThirdAgeDawns, ForgeAnew, SecondBreakfast, ThirdAgeFounder: each grants its reward (1 Shard of Fate / 3 Forgekeys / +25,000 XP / Rod of the Third Age), the chat line isn't broadcast, and a second try on the same CD key says 'already redeemed'."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "NewToMiddleEarth on the admin account is refused with 'That code is for travellers new to Middle-earth. Welcome back!' and is NOT recorded (sqlite3 coderedeem.sqlite3 \"select * from redemptions where code='newtomiddleearth'\" stays empty)."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "NewToMiddleEarth on an account whose login name and CD key were never used in S1/S2 gives 3 rolled items at loot level 40 (Uncommon or better)."
+        status: open
+        kind: uat
+        tester: "a login + CD key never used in S1/S2"
+      - step: "Rod of the Third Age: casts Bless / Remove Fear / Cure Serious Wounds once a day each and Light at will; it can't be dropped, sold or given away."
+        status: open
+        kind: uat
+        tester: "any"
