@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Script mapx_inc</title>
+  <script>document.documentElement.classList.add('js-nav','nav-pending');</script>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <link rel="icon" href="../assets/favicon.png">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="../index.html"><img class="site-header-img" width="1881" height="195" data-header-images="[{&quot;src&quot;:&quot;../assets/header.png&quot;,&quot;w&quot;:1881,&quot;h&quot;:195},{&quot;src&quot;:&quot;../assets/header_02.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:314},{&quot;src&quot;:&quot;../assets/header_03.png&quot;,&quot;w&quot;:1919,&quot;h&quot;:333},{&quot;src&quot;:&quot;../assets/header_04.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:254}]" alt="Home"><script>(function(){var i=document.currentScript.previousElementSibling,a=JSON.parse(i.dataset.headerImages),p=a[Math.floor(Math.random()*a.length)];if(p.w){i.width=p.w;i.height=p.h;}i.src=p.src;})();</script><noscript><img class="site-header-img" src="../assets/header.png" width="1881" height="195" alt="Home"></noscript></a>
+    <nav>
+      <!-- season-brand:ignore (season switcher: links every season's wiki on purpose) --><div class="nav-dropdown season-switcher" data-season-self="/"><span class="nav-dropdown-label" tabindex="0" aria-haspopup="true" title="Open this page on another season's wiki">Test realm &#9660;</span><div class="nav-dropdown-menu" aria-label="Seasons"><span class="season-menu-head">Switch season</span><a class="season-row" href="https://season1.homerslotr.com/" data-season-base="https://season1.homerslotr.com/" data-season-deep="0">Season 1 <span class="season-badge season-badge-archived">Archived</span></a>
+<a class="season-row" href="https://season2.homerslotr.com/scripts/mapx_inc.html" data-season-base="https://season2.homerslotr.com/" data-season-deep="1">Season 2 <span class="season-badge season-badge-archive-running">Still open</span></a>
+<a class="season-row" href="https://homerslotr.com/scripts/mapx_inc.html" data-season-base="https://homerslotr.com/" data-season-deep="1">Season 3 <span class="season-badge season-badge-live">Live</span></a>
+<span class="season-row season-current" aria-current="true">Test realm <span class="season-here">(this wiki)</span></span></div></div><!-- /season-brand:ignore -->
+      <a href="../map/index.html">Map</a>
+      <a href="../areas/index.html">Areas</a>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Creatures &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="../creatures/index.html">All Creatures</a>
+          <a href="../creatures/by-area/index.html">By Area</a>
+          <a href="../creatures/by-cr/index.html">By Challenge Rating</a>
+          <a href="../creatures/by-race/index.html">By Race</a>
+          <a href="../creatures/search.html">Search</a>
+          <a href="../creatures/bosses.html">Bosses</a>
+          <a href="../creatures/pictures.html">Pictures</a>
+          <a href="../creatures/inaccessible/index.html">Inaccessible</a>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Items &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="../items/index.html">Accessible</a>
+          <a href="../items/inaccessible/index.html">Inaccessible</a>
+          <a href="../items/properties/index.html">By Property</a>
+          <a href="../items/search.html">Search</a>
+          <a href="../items/most-equipped.html">Most Equipped</a>
+        </div>
+      </div>
+      <a href="../stores/index.html">Stores</a>
+      <a href="../conversations/index.html">Conversations</a>
+      <a href="../factions.html">Factions</a>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Quests &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/QuestGuide.html">Quest Guide</a>
+<a href="../quests/index.html">Journal Entries</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Players &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/Roadmap.html">Roadmap &amp; Player Ideas</a>
+<a href="../characters/online.html">Who&#x27;s Online</a>
+<a href="../players/index.html">Players</a>
+<a href="../characters/index.html">Characters</a>
+<a href="../characters/leaderboards.html">Leaderboards</a>
+<a href="../players/achievements.html">Hall of Fame</a>
+<a href="../activity.html">Player Activity</a>
+<a href="../season-trends.html">Season Trends</a>
+<a href="../manual/ServerFirsts.html">Server Firsts</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Documents &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/Customizations.html">Customizations</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Customizations</span><div class="nav-submenu-menu"><a href="../manual/Customizations/Combat.html">Combat</a>
+<a href="../manual/Customizations/Crafting.html">Appearance &amp;amp; Crafting</a>
+<a href="../manual/Customizations/Death.html">Death, Dying &amp;amp; Respawn</a>
+<a href="../manual/Customizations/Factions.html">Good/Evil Faction</a>
+<a href="../manual/Customizations/Items.html">Custom Gameplay Items</a>
+<a href="../manual/Customizations/LegendaryFeats.html">Legendary Feats</a>
+<a href="../manual/Customizations/Loot.html">Rolled Loot (Season 3)</a>
+<a href="../manual/Customizations/NotABug.html">Looks Like a Bug — Isn&#x27;t</a>
+<a href="../manual/Customizations/Progression.html">Character Progression</a>
+<a href="../manual/Customizations/Spells.html">Spell Changes</a>
+<a href="../manual/Customizations/Stock.html">Not Changed (Stock Standard)</a>
+<a href="../manual/Customizations/Systems.html">Notable Custom Systems</a></div></div>
+<a href="../manual/MeaningWave.html">MeaningWave: A Guide to the Guides</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Draft</span><div class="nav-submenu-menu"><a href="../manual/Draft/CasterGear.html">Caster Signature Gear — Homer&#x27;s LOTR</a>
+<a href="../manual/Draft/ForkDiff.html">Fork diff: 2008 and 2009 vs. Legendary LotR</a>
+<a href="../manual/Draft/Gem-Socketing.html">Slotted Items (Gem Socketing) — Design Notes</a>
+<a href="../manual/Draft/LegendaryFeats.html">Legendary Feats</a>
+<a href="../manual/Draft/LevelingGuide.html">Leveling Guide</a>
+<a href="../manual/Draft/Loot-Overhaul.html">Loot Overhaul — Design Notes</a>
+<a href="../manual/Draft/Quest Ideas.html">Quest Ideas (Draft Concepts)</a>
+<a href="../manual/Draft/boss-updates.html">Endgame Difficulty — Tactical, Not Spongy</a></div></div></div></div>
+      
+    </nav>
+  </header>
+  <main>
+<h1>Script: <code>mapx_inc</code></h1><pre class="nss-source"><code>// mapx_inc.nss - persistent map exploration + one-time exploration XP.
+//
+// Roadmap: persistant-map-exploration (player idea, Sync). Every server reset
+// wiped each character&#x27;s map fog. Now:
+//
+//   * The explored tiles of every area are remembered per CHARACTER and put
+//     back on the next visit, reset or not.
+//   * Explore MAPX_PCT_DONE (90) percent of an area&#x27;s tiles and the area is
+//     complete: the whole map is revealed, the character is paid
+//     MapX_AreaXP() once, and every later visit reveals it in full.
+//
+// WHERE IT IS STORED: the character&#x27;s own SQLite DB (SqlPrepareQueryObject on
+// the PC), which the engine saves into the .bic - not a campaign DB. The claim
+// row and the XP it paid are therefore saved together (a crash loses both or
+// neither), the record follows the character through the prod-&gt;dev vault sync
+// (which copies .bic files only), and writes cost no disk I/O until the
+// character is saved. Table: mapx(area PK, state, done_at, xp); state is one
+// &#x27;0&#x27;/&#x27;1&#x27; per tile, row-major (y * width + x), until the area is done.
+//
+// Restoring sets explored tiles only and never clears one, so restoring an old
+// snapshot can never undo exploration the character did this session.
+//
+// WIRING: leash_to_area.nss (the OnEnter every area reaches, enforced by
+// tests/check_area_enter_hook.py) runs mapx_enter for every entering PC.
+// mapx_enter snapshots the area just left, restores this one and starts a
+// 30-second per-PC scan loop. mod_clientexit snapshots the current area.
+//
+// Each completion is also recorded as a raw fact in statsdb.area_explored for
+// the wiki&#x27;s Explorer stat (admins included; the reader filters them).
+//
+// THE INCLUDE TRAP: this file is an include (and pulls in stats_db and
+// loot_data_inc). After changing it, build with repack-homers-lotr-clean.
+
+#include &quot;loot_data_inc&quot;
+#include &quot;stats_db&quot;
+#include &quot;color&quot;
+
+const int   MAPX_PCT_DONE = 90;      // percent of tiles that completes an area
+const float MAPX_TICK     = 30.0;    // seconds between scans while in an area
+const int   MAPX_XP_MIN   = 500;     // level-1 areas and areas with no hostiles
+const int   MAPX_XP_MAX   = 5000;    // loot level MAPX_LVL_MAX and above
+const int   MAPX_LVL_MAX  = 55;      // highest area loot level in the module
+
+// ---------------------------------------------------------------------------
+// Area rules
+// ---------------------------------------------------------------------------
+
+// DM, admin and utility areas never track or pay. Set local int MAPX_SKIP = 1
+// on an area (toolset Variables) to add one without a code change.
+int MapX_IsSkipArea(object oArea)
+{
+    if (!GetIsObjectValid(oArea)) return TRUE;
+    if (GetLocalInt(oArea, &quot;MAPX_SKIP&quot;)) return TRUE;
+    string r = GetResRef(oArea);
+    return r == &quot;dmcloningchamber&quot; || r == &quot;dmcontrolroom&quot;
+        || r == &quot;dmeventarea&quot;      || r == &quot;dmhq&quot;
+        || r == &quot;appearancechange&quot; || r == &quot;area017&quot;
+        || r == &quot;prison&quot;;
+}
+
+// Percent of tiles needed to complete oArea. An area whose map can never be
+// uncovered that far (large walled-off sections) can lower it with local int
+// MAPX_PCT on the area.
+int MapX_DonePct(object oArea)
+{
+    int n = GetLocalInt(oArea, &quot;MAPX_PCT&quot;);
+    return (n &gt; 0 &amp;&amp; n &lt;= 100) ? n : MAPX_PCT_DONE;
+}
+
+// One-time reward for completing sArea, linear in the area&#x27;s loot level
+// (median hostile CR, bin/gen-area-loot-levels.py): level 1 = 500, level 55
+// = 5000, rounded to 50. Areas with no level (towns, inns) pay the minimum.
+int MapX_AreaXP(string sArea)
+{
+    int nLvl = LootD_AreaLevel(sArea);
+    if (nLvl &lt;= 1) return MAPX_XP_MIN;
+    if (nLvl &gt;= MAPX_LVL_MAX) return MAPX_XP_MAX;
+    int nXP = MAPX_XP_MIN
+            + (nLvl - 1) * (MAPX_XP_MAX - MAPX_XP_MIN) / (MAPX_LVL_MAX - 1);
+    nXP = ((nXP + 25) / 50) * 50;
+    if (nXP &lt; MAPX_XP_MIN) nXP = MAPX_XP_MIN;
+    if (nXP &gt; MAPX_XP_MAX) nXP = MAPX_XP_MAX;
+    return nXP;
+}
+
+// A real player character: not a DM, not a DM-possessed creature, not a
+// possessed familiar.
+int MapX_IsPlayer(object oPC)
+{
+    return GetIsObjectValid(oPC) &amp;&amp; GetIsPC(oPC) &amp;&amp; !GetIsDM(oPC)
+        &amp;&amp; !GetIsDMPossessed(oPC) &amp;&amp; !GetIsPossessedFamiliar(oPC);
+}
+
+// ---------------------------------------------------------------------------
+// Character DB
+// ---------------------------------------------------------------------------
+
+void MapX_InitPC(object oPC)
+{
+    if (GetLocalInt(oPC, &quot;MAPX_INIT&quot;)) return;
+    sqlquery q = SqlPrepareQueryObject(oPC,
+        &quot;CREATE TABLE IF NOT EXISTS mapx (&quot; +
+        &quot;area TEXT PRIMARY KEY,&quot; +
+        &quot;state TEXT,&quot; +
+        &quot;done_at INTEGER,&quot; +
+        &quot;xp INTEGER)&quot;);
+    SqlStep(q);
+    SetLocalInt(oPC, &quot;MAPX_INIT&quot;, 1);
+}
+
+// TRUE once sArea is complete for this character. Cached per area as local int
+// MAPX_D_&lt;area&gt;: 1 = done, 2 = not done.
+int MapX_IsDone(object oPC, string sArea)
+{
+    int c = GetLocalInt(oPC, &quot;MAPX_D_&quot; + sArea);
+    if (c) return c == 1;
+    MapX_InitPC(oPC);
+    sqlquery q = SqlPrepareQueryObject(oPC,
+        &quot;SELECT 1 FROM mapx WHERE area = @a AND done_at IS NOT NULL&quot;);
+    SqlBindString(q, &quot;@a&quot;, sArea);
+    int bDone = SqlStep(q);
+    SetLocalInt(oPC, &quot;MAPX_D_&quot; + sArea, bDone ? 1 : 2);
+    return bDone;
+}
+
+string MapX_LoadState(object oPC, string sArea)
+{
+    string s = GetLocalString(oPC, &quot;MAPX_ST_&quot; + sArea);
+    if (s != &quot;&quot;) return s;
+    MapX_InitPC(oPC);
+    sqlquery q = SqlPrepareQueryObject(oPC,
+        &quot;SELECT state FROM mapx WHERE area = @a&quot;);
+    SqlBindString(q, &quot;@a&quot;, sArea);
+    if (SqlStep(q)) s = SqlGetString(q, 0);
+    SetLocalString(oPC, &quot;MAPX_ST_&quot; + sArea, s);
+    return s;
+}
+
+// Writes the snapshot only when it changed since the last write.
+void MapX_StoreState(object oPC, string sArea, string sState)
+{
+    if (sState == GetLocalString(oPC, &quot;MAPX_ST_&quot; + sArea)) return;
+    MapX_InitPC(oPC);
+    sqlquery q = SqlPrepareQueryObject(oPC,
+        &quot;INSERT INTO mapx (area, state) VALUES (@a, @s) &quot; +
+        &quot;ON CONFLICT(area) DO UPDATE SET state = excluded.state &quot; +
+        &quot;WHERE mapx.done_at IS NULL&quot;);
+    SqlBindString(q, &quot;@a&quot;, sArea);
+    SqlBindString(q, &quot;@s&quot;, sState);
+    SqlStep(q);
+    SetLocalString(oPC, &quot;MAPX_ST_&quot; + sArea, sState);
+}
+
+// ---------------------------------------------------------------------------
+// Completion
+// ---------------------------------------------------------------------------
+
+void MapX_RecordStat(object oPC, string sArea, int nXP)
+{
+    sqlquery q = SqlPrepareQueryCampaign(STATS_DB,
+        &quot;INSERT OR IGNORE INTO area_explored &quot; +
+        &quot;(uuid, area, at, xp, cdkey, player, pc) VALUES &quot; +
+        &quot;(@u, @a, CAST(strftime(&#x27;%s&#x27;,&#x27;now&#x27;) AS INTEGER), @x, @k, @p, @n)&quot;);
+    SqlBindString(q, &quot;@u&quot;, GetObjectUUID(oPC));
+    SqlBindString(q, &quot;@a&quot;, sArea);
+    SqlBindInt(q, &quot;@x&quot;, nXP);
+    SqlBindString(q, &quot;@k&quot;, GetPCPublicCDKey(oPC, TRUE));
+    SqlBindString(q, &quot;@p&quot;, GetPCPlayerName(oPC));
+    SqlBindString(q, &quot;@n&quot;, GetName(oPC));
+    SqlStep(q);
+}
+
+void MapX_Complete(object oPC, object oArea)
+{
+    string sArea = GetResRef(oArea);
+    if (MapX_IsDone(oPC, sArea)) return;
+    int nXP = MapX_AreaXP(sArea);
+
+    MapX_InitPC(oPC);
+    sqlquery q = SqlPrepareQueryObject(oPC,
+        &quot;INSERT INTO mapx (area, state, done_at, xp) VALUES &quot; +
+        &quot;(@a, NULL, CAST(strftime(&#x27;%s&#x27;,&#x27;now&#x27;) AS INTEGER), @x) &quot; +
+        &quot;ON CONFLICT(area) DO UPDATE SET state = NULL, &quot; +
+        &quot;done_at = excluded.done_at, xp = excluded.xp &quot; +
+        &quot;WHERE mapx.done_at IS NULL&quot;);
+    SqlBindString(q, &quot;@a&quot;, sArea);
+    SqlBindInt(q, &quot;@x&quot;, nXP);
+    SqlStep(q);
+    SetLocalInt(oPC, &quot;MAPX_D_&quot; + sArea, 1);
+    DeleteLocalString(oPC, &quot;MAPX_ST_&quot; + sArea);
+
+    ExploreAreaForPlayer(oArea, oPC, TRUE);
+    GiveXPToCreature(oPC, nXP);
+    SendMessageToPC(oPC, COLOR_LIGHT_BLUE + &quot;You have fully explored &quot; +
+        GetName(oArea) + &quot;. Its map is yours to keep. (+&quot; + IntToString(nXP) +
+        &quot; XP)&quot; + COLOR_END);
+    FloatingTextStringOnCreature(&quot;Area explored! +&quot; + IntToString(nXP) + &quot; XP&quot;,
+        oPC, FALSE);
+    MapX_RecordStat(oPC, sArea, nXP);
+    WriteTimestampedLogEntry(&quot;[MapX] &quot; + GetName(oPC) + &quot; explored &quot; + sArea +
+        &quot; (+&quot; + IntToString(nXP) + &quot; XP)&quot;);
+
+    // Put the claim and the XP on disk together.
+    ExportSingleCharacter(oPC);
+}
+
+// ---------------------------------------------------------------------------
+// Scan / restore
+// ---------------------------------------------------------------------------
+
+// Reads oPC&#x27;s explored tiles in oArea. Completes the area at MapX_DonePct,
+// otherwise stores the snapshot. Returns TRUE when the area is complete.
+int MapX_Scan(object oPC, object oArea)
+{
+    if (!MapX_IsPlayer(oPC) || MapX_IsSkipArea(oArea)) return TRUE;
+    string sArea = GetResRef(oArea);
+    if (MapX_IsDone(oPC, sArea)) return TRUE;
+
+    int nW = GetAreaSize(AREA_WIDTH, oArea);
+    int nH = GetAreaSize(AREA_HEIGHT, oArea);
+    if (nW &lt;= 0 || nH &lt;= 0) return TRUE;
+
+    string s = &quot;&quot;;
+    int nSeen = 0;
+    int x, y;
+    for (y = 0; y &lt; nH; y++)
+    {
+        for (x = 0; x &lt; nW; x++)
+        {
+            if (GetTileExplored(oPC, oArea, x, y) == 1)
+            {
+                s += &quot;1&quot;;
+                nSeen++;
+            }
+            else
+                s += &quot;0&quot;;
+        }
+    }
+
+    if (nSeen * 100 &gt;= MapX_DonePct(oArea) * nW * nH)
+    {
+        MapX_Complete(oPC, oArea);
+        return TRUE;
+    }
+    MapX_StoreState(oPC, sArea, s);
+    return FALSE;
+}
+
+// Puts the remembered map back: the whole map for a completed area, else
+// every tile in the saved snapshot (adding only, never clearing).
+void MapX_Restore(object oPC, object oArea)
+{
+    string sArea = GetResRef(oArea);
+    if (MapX_IsDone(oPC, sArea))
+    {
+        ExploreAreaForPlayer(oArea, oPC, TRUE);
+        return;
+    }
+    string s = MapX_LoadState(oPC, sArea);
+    int nW = GetAreaSize(AREA_WIDTH, oArea);
+    int nH = GetAreaSize(AREA_HEIGHT, oArea);
+    if (s == &quot;&quot; || GetStringLength(s) != nW * nH) return;   // none, or resized
+
+    int i, n = nW * nH;
+    for (i = 0; i &lt; n; i++)
+    {
+        if (GetSubString(s, i, 1) == &quot;1&quot;)
+            SetTileExplored(oPC, oArea, i % nW, i / nW, TRUE);
+    }
+}
+
+// The per-PC scan loop. MAPX_GEN changes on every area entry, so a loop from
+// an earlier area (or an earlier entry of this one) ends at its next tick.
+void MapX_Tick(object oPC, object oArea, int nGen)
+{
+    if (!GetIsObjectValid(oPC)) return;
+    if (GetLocalInt(oPC, &quot;MAPX_GEN&quot;) != nGen) return;
+    if (GetArea(oPC) != oArea) return;
+    if (MapX_Scan(oPC, oArea)) return;
+    DelayCommand(MAPX_TICK, MapX_Tick(oPC, oArea, nGen));
+}
+</code></pre>
+  </main>
+  <footer>generated by <a href="https://github.com/mrprice22/nwn-manager">nwn-manager</a> &mdash; <span id="wiki-generated-at" data-meta-url="../assets/meta.json"></span></footer>
+</body>
+</html>

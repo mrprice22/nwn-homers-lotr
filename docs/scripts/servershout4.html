@@ -13,6 +13,10 @@
   <header class="site-header">
     <a class="brand" href="../index.html"><img class="site-header-img" width="1881" height="195" data-header-images="[{&quot;src&quot;:&quot;../assets/header.png&quot;,&quot;w&quot;:1881,&quot;h&quot;:195},{&quot;src&quot;:&quot;../assets/header_02.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:314},{&quot;src&quot;:&quot;../assets/header_03.png&quot;,&quot;w&quot;:1919,&quot;h&quot;:333},{&quot;src&quot;:&quot;../assets/header_04.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:254}]" alt="Home"><script>(function(){var i=document.currentScript.previousElementSibling,a=JSON.parse(i.dataset.headerImages),p=a[Math.floor(Math.random()*a.length)];if(p.w){i.width=p.w;i.height=p.h;}i.src=p.src;})();</script><noscript><img class="site-header-img" src="../assets/header.png" width="1881" height="195" alt="Home"></noscript></a>
     <nav>
+      <!-- season-brand:ignore (season switcher: links every season's wiki on purpose) --><div class="nav-dropdown season-switcher" data-season-self="/"><span class="nav-dropdown-label" tabindex="0" aria-haspopup="true" title="Open this page on another season's wiki">Test realm &#9660;</span><div class="nav-dropdown-menu" aria-label="Seasons"><span class="season-menu-head">Switch season</span><a class="season-row" href="https://season1.homerslotr.com/" data-season-base="https://season1.homerslotr.com/" data-season-deep="0">Season 1 <span class="season-badge season-badge-archived">Archived</span></a>
+<a class="season-row" href="https://season2.homerslotr.com/scripts/servershout4.html" data-season-base="https://season2.homerslotr.com/" data-season-deep="1">Season 2 <span class="season-badge season-badge-archive-running">Still open</span></a>
+<a class="season-row" href="https://homerslotr.com/scripts/servershout4.html" data-season-base="https://homerslotr.com/" data-season-deep="1">Season 3 <span class="season-badge season-badge-live">Live</span></a>
+<span class="season-row season-current" aria-current="true">Test realm <span class="season-here">(this wiki)</span></span></div></div><!-- /season-brand:ignore -->
       <a href="../map/index.html">Map</a>
       <a href="../areas/index.html">Areas</a>
       <div class="nav-dropdown">
@@ -78,7 +82,7 @@
     </nav>
   </header>
   <main>
-<h1>Script: <code>servershout4</code></h1><pre class="nss-source"><code>// Login notices. The season-2 early-access warning is coloured with the
+<h1>Script: <code>servershout4</code></h1><pre class="nss-source"><code>// Login notices. The early-access wipe warning is coloured with the
 // module&#x27;s cyan token so it reads as a different KIND of message from the
 // standing Discord/wiki reminders next to it.
 //
@@ -118,12 +122,16 @@ FloatingTextStringOnCreature(&quot;View the Wiki at dev.homerslotr.com&quot;, oP
 // dev and production share this file: a hand deletion in production would be
 // restored by dev&#x27;s copy at the next promotion.
 //
-// The TEXT is still hand-written - dates and ports change every season, and a
-// generated script has no business authoring a player announcement. Only
-// whether it appears is derived.
+// The TEXT is deliberately season-agnostic: no season number, no go-live
+// date, no port. It used to name all three (&quot;SEASON 2 TEST REALM ... August
+// 5th, 2026 ... port 5121&quot;), which went stale the moment that season launched
+// and would have greeted the NEXT early-access realm with the wrong season,
+// a past date and another realm&#x27;s port. Dates are announced on Discord;
+// nothing here needs re-texting at a cutover. Only whether it appears is
+// derived (SP_WIPE_NOTICE).
 if (SP_WIPE_NOTICE)
 {
-    FloatingTextStringOnCreature(ColorString(&quot;*** SEASON 2 TEST REALM *** Everything you do here - characters, levels, gear, gold, banks, bestiary, boss kills, teleport slots - WILL BE WIPED when Season 2 goes live on the evening of August 5th, 2026. Season 1 stays online on port 5121.&quot;, COLOR_LIGHT_BLUE), oPC);
+    FloatingTextStringOnCreature(ColorString(&quot;*** EARLY ACCESS REALM *** Everything you do here - characters, levels, gear, gold, banks, bestiary, boss kills, teleport slots - WILL BE WIPED when this season goes live. The go-live date is posted in the Discord Announcements channel. The previous season stays online on its own server.&quot;, COLOR_LIGHT_BLUE), oPC);
     FloatingTextStringOnCreature(ColorString(&quot;Merit you earn in early access DOES still count. But do NOT redeem merit for the 2x gold/XP boosts or for tournament gear until after go-live - you would pay the merit and lose the reward in the wipe. Teleport unlocks, graffiti, the wallet, Become a DM and player homes are safe to redeem any time.&quot;, COLOR_LIGHT_BLUE), oPC);
 }
 

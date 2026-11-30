@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 4,
   "has_activity": true,
   "has_bosses": true,
   "has_characters": true,
@@ -138,6 +138,40 @@
       }
     ]
   },
+  "seasons": [
+    {
+      "badge": "Archived",
+      "current": false,
+      "deep_link": false,
+      "label": "Season 1",
+      "role": "archived",
+      "url": "https://season1.homerslotr.com/"
+    },
+    {
+      "badge": "Still open",
+      "current": false,
+      "deep_link": true,
+      "label": "Season 2",
+      "role": "archive-running",
+      "url": "https://season2.homerslotr.com/"
+    },
+    {
+      "badge": "Live",
+      "current": false,
+      "deep_link": true,
+      "label": "Season 3",
+      "role": "live",
+      "url": "https://homerslotr.com/"
+    },
+    {
+      "badge": "Test realm",
+      "current": true,
+      "deep_link": true,
+      "label": "Test realm",
+      "role": "test",
+      "url": "https://dev.homerslotr.com/"
+    }
+  ],
   "theme_extra_css": "theme.css",
   "theme_favicon": "favicon.png",
   "theme_header_dims": [

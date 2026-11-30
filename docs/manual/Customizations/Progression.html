@@ -13,6 +13,10 @@
   <header class="site-header">
     <a class="brand" href="../../index.html"><img class="site-header-img" width="1881" height="195" data-header-images="[{&quot;src&quot;:&quot;../../assets/header.png&quot;,&quot;w&quot;:1881,&quot;h&quot;:195},{&quot;src&quot;:&quot;../../assets/header_02.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:314},{&quot;src&quot;:&quot;../../assets/header_03.png&quot;,&quot;w&quot;:1919,&quot;h&quot;:333},{&quot;src&quot;:&quot;../../assets/header_04.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:254}]" alt="Home"><script>(function(){var i=document.currentScript.previousElementSibling,a=JSON.parse(i.dataset.headerImages),p=a[Math.floor(Math.random()*a.length)];if(p.w){i.width=p.w;i.height=p.h;}i.src=p.src;})();</script><noscript><img class="site-header-img" src="../../assets/header.png" width="1881" height="195" alt="Home"></noscript></a>
     <nav>
+      <!-- season-brand:ignore (season switcher: links every season's wiki on purpose) --><div class="nav-dropdown season-switcher" data-season-self="/"><span class="nav-dropdown-label" tabindex="0" aria-haspopup="true" title="Open this page on another season's wiki">Test realm &#9660;</span><div class="nav-dropdown-menu" aria-label="Seasons"><span class="season-menu-head">Switch season</span><a class="season-row" href="https://season1.homerslotr.com/" data-season-base="https://season1.homerslotr.com/" data-season-deep="0">Season 1 <span class="season-badge season-badge-archived">Archived</span></a>
+<a class="season-row" href="https://season2.homerslotr.com/manual/Customizations/Progression.html" data-season-base="https://season2.homerslotr.com/" data-season-deep="1">Season 2 <span class="season-badge season-badge-archive-running">Still open</span></a>
+<a class="season-row" href="https://homerslotr.com/manual/Customizations/Progression.html" data-season-base="https://homerslotr.com/" data-season-deep="1">Season 3 <span class="season-badge season-badge-live">Live</span></a>
+<span class="season-row season-current" aria-current="true">Test realm <span class="season-here">(this wiki)</span></span></div></div><!-- /season-brand:ignore -->
       <a href="../../map/index.html">Map</a>
       <a href="../../areas/index.html">Areas</a>
       <div class="nav-dropdown">
@@ -210,6 +214,7 @@
           <li><a href="#four-classes">Up to Four Classes</a></li>
           <li><a href="#multiclass-xp">No Multiclass XP Penalty</a></li>
           <li><a href="#kill-xp">Kill XP — How Much a Creature Is Worth</a></li>
+          <li><a href="#map-exploration">Map Exploration: Persistent Maps and Explorer XP</a></li>
           <li><a href="#legendary-levels">Legendary Levels: 41–60</a></li>
           <li><a href="#legendary-caster-feats">— Caster feats at legendary levels</a></li>
           <li><a href="#monk-weapons">Monk Weapons</a></li>
@@ -310,6 +315,34 @@ Mordor- and Gondor-tier content, and low-CR creatures there pay the 60 floor. Se
 <a href="#legendary-levels">Legendary Levels</a>. Once you reach level&nbsp;60 your XP simply keeps
 climbing on your character &mdash; kills still pay, the total carries on past the level&nbsp;60
 threshold, and nothing is lost for being at the cap.</p>
+
+<h3 id="map-exploration">Map Exploration: Persistent Maps and Explorer XP</h3>
+<p>In stock NWN your map of an area is forgotten whenever the server restarts, so every reset hides
+everywhere you have been. Here <strong>your character remembers its maps</strong>. Each tile you uncover is saved with your character
+and put back the next time you enter that area, however many resets later.</p>
+
+<p><strong>Explore 90% of an area and it is yours for good.</strong> The rest of the map is
+revealed on the spot, you get a one-time <strong>Explorer XP</strong> reward, and that area is
+shown in full on every later visit. You can't claim the same area twice on the same character. Each
+character earns its own rewards.</p>
+
+<p>The reward depends on how dangerous the area is. Areas are rated by the same difficulty
+level that decides <a href="Loot.html">what their chests drop</a>, from level 1 to level 55:</p>
+
+<table class="data change-table">
+  <thead><tr><th>Area level</th><th>1</th><th>5</th><th>10</th><th>20</th><th>30</th><th>40</th><th>50</th><th>55</th></tr></thead>
+  <tbody>
+    <tr><td>Explorer XP</td><td>500</td><td>850</td><td>1,250</td><td>2,100</td><td>2,900</td><td>3,750</td><td>4,600</td><td>5,000</td></tr>
+  </tbody>
+</table>
+
+<p>Towns, inns and other areas without hostile creatures pay the <strong>500 XP</strong>
+minimum. DM and utility areas, like the appearance changer and the Dungeon Solitaire table, are
+not tracked.</p>
+
+<p class="note">Progress is checked every 30 seconds while you are in an area, and again as you
+leave it or log out. You don't have to stand still and wait: reaching 90% and walking out still
+counts.</p>
 
 <h3 id="legendary-levels">Legendary Levels: 41–60</h3>
 <div class="tip-box">

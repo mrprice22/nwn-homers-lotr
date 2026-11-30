@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Script stats_db</title>
+  <script>document.documentElement.classList.add('js-nav','nav-pending');</script>
+  <link rel="stylesheet" href="../assets/style.css">
+  <link rel="stylesheet" href="../assets/theme.css">
+  <link rel="icon" href="../assets/favicon.png">
+  <script src="../assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="../index.html"><img class="site-header-img" width="1881" height="195" data-header-images="[{&quot;src&quot;:&quot;../assets/header.png&quot;,&quot;w&quot;:1881,&quot;h&quot;:195},{&quot;src&quot;:&quot;../assets/header_02.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:314},{&quot;src&quot;:&quot;../assets/header_03.png&quot;,&quot;w&quot;:1919,&quot;h&quot;:333},{&quot;src&quot;:&quot;../assets/header_04.png&quot;,&quot;w&quot;:1920,&quot;h&quot;:254}]" alt="Home"><script>(function(){var i=document.currentScript.previousElementSibling,a=JSON.parse(i.dataset.headerImages),p=a[Math.floor(Math.random()*a.length)];if(p.w){i.width=p.w;i.height=p.h;}i.src=p.src;})();</script><noscript><img class="site-header-img" src="../assets/header.png" width="1881" height="195" alt="Home"></noscript></a>
+    <nav>
+      <!-- season-brand:ignore (season switcher: links every season's wiki on purpose) --><div class="nav-dropdown season-switcher" data-season-self="/"><span class="nav-dropdown-label" tabindex="0" aria-haspopup="true" title="Open this page on another season's wiki">Test realm &#9660;</span><div class="nav-dropdown-menu" aria-label="Seasons"><span class="season-menu-head">Switch season</span><a class="season-row" href="https://season1.homerslotr.com/" data-season-base="https://season1.homerslotr.com/" data-season-deep="0">Season 1 <span class="season-badge season-badge-archived">Archived</span></a>
+<a class="season-row" href="https://season2.homerslotr.com/scripts/stats_db.html" data-season-base="https://season2.homerslotr.com/" data-season-deep="1">Season 2 <span class="season-badge season-badge-archive-running">Still open</span></a>
+<a class="season-row" href="https://homerslotr.com/scripts/stats_db.html" data-season-base="https://homerslotr.com/" data-season-deep="1">Season 3 <span class="season-badge season-badge-live">Live</span></a>
+<span class="season-row season-current" aria-current="true">Test realm <span class="season-here">(this wiki)</span></span></div></div><!-- /season-brand:ignore -->
+      <a href="../map/index.html">Map</a>
+      <a href="../areas/index.html">Areas</a>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Creatures &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="../creatures/index.html">All Creatures</a>
+          <a href="../creatures/by-area/index.html">By Area</a>
+          <a href="../creatures/by-cr/index.html">By Challenge Rating</a>
+          <a href="../creatures/by-race/index.html">By Race</a>
+          <a href="../creatures/search.html">Search</a>
+          <a href="../creatures/bosses.html">Bosses</a>
+          <a href="../creatures/pictures.html">Pictures</a>
+          <a href="../creatures/inaccessible/index.html">Inaccessible</a>
+        </div>
+      </div>
+      <div class="nav-dropdown">
+        <span class="nav-dropdown-label">Items &#9660;</span>
+        <div class="nav-dropdown-menu">
+          <a href="../items/index.html">Accessible</a>
+          <a href="../items/inaccessible/index.html">Inaccessible</a>
+          <a href="../items/properties/index.html">By Property</a>
+          <a href="../items/search.html">Search</a>
+          <a href="../items/most-equipped.html">Most Equipped</a>
+        </div>
+      </div>
+      <a href="../stores/index.html">Stores</a>
+      <a href="../conversations/index.html">Conversations</a>
+      <a href="../factions.html">Factions</a>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Quests &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/QuestGuide.html">Quest Guide</a>
+<a href="../quests/index.html">Journal Entries</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Players &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/Roadmap.html">Roadmap &amp; Player Ideas</a>
+<a href="../characters/online.html">Who&#x27;s Online</a>
+<a href="../players/index.html">Players</a>
+<a href="../characters/index.html">Characters</a>
+<a href="../characters/leaderboards.html">Leaderboards</a>
+<a href="../players/achievements.html">Hall of Fame</a>
+<a href="../activity.html">Player Activity</a>
+<a href="../season-trends.html">Season Trends</a>
+<a href="../manual/ServerFirsts.html">Server Firsts</a></div></div>
+      <div class="nav-dropdown"><span class="nav-dropdown-label">Documents &#9660;</span><div class="nav-dropdown-menu"><a href="../manual/Customizations.html">Customizations</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Customizations</span><div class="nav-submenu-menu"><a href="../manual/Customizations/Combat.html">Combat</a>
+<a href="../manual/Customizations/Crafting.html">Appearance &amp;amp; Crafting</a>
+<a href="../manual/Customizations/Death.html">Death, Dying &amp;amp; Respawn</a>
+<a href="../manual/Customizations/Factions.html">Good/Evil Faction</a>
+<a href="../manual/Customizations/Items.html">Custom Gameplay Items</a>
+<a href="../manual/Customizations/LegendaryFeats.html">Legendary Feats</a>
+<a href="../manual/Customizations/Loot.html">Rolled Loot (Season 3)</a>
+<a href="../manual/Customizations/NotABug.html">Looks Like a Bug — Isn&#x27;t</a>
+<a href="../manual/Customizations/Progression.html">Character Progression</a>
+<a href="../manual/Customizations/Spells.html">Spell Changes</a>
+<a href="../manual/Customizations/Stock.html">Not Changed (Stock Standard)</a>
+<a href="../manual/Customizations/Systems.html">Notable Custom Systems</a></div></div>
+<a href="../manual/MeaningWave.html">MeaningWave: A Guide to the Guides</a>
+<div class="nav-submenu"><span class="nav-submenu-label">Draft</span><div class="nav-submenu-menu"><a href="../manual/Draft/CasterGear.html">Caster Signature Gear — Homer&#x27;s LOTR</a>
+<a href="../manual/Draft/ForkDiff.html">Fork diff: 2008 and 2009 vs. Legendary LotR</a>
+<a href="../manual/Draft/Gem-Socketing.html">Slotted Items (Gem Socketing) — Design Notes</a>
+<a href="../manual/Draft/LegendaryFeats.html">Legendary Feats</a>
+<a href="../manual/Draft/LevelingGuide.html">Leveling Guide</a>
+<a href="../manual/Draft/Loot-Overhaul.html">Loot Overhaul — Design Notes</a>
+<a href="../manual/Draft/Quest Ideas.html">Quest Ideas (Draft Concepts)</a>
+<a href="../manual/Draft/boss-updates.html">Endgame Difficulty — Tactical, Not Spongy</a></div></div></div></div>
+      
+    </nav>
+  </header>
+  <main>
+<h1>Script: <code>stats_db</code></h1><pre class="nss-source"><code>// stats_db.nss - the per-season &quot;statsdb&quot; campaign DB: Season 3 wiki collectors.
+//
+// One DB for every Season 3 collector (roadmap epic season3-launch). Each
+// collector adds its tables to Stats_InitDb() below and keeps its writer in its
+// own script or include, so this file stays DDL + the DB name only. The rules
+// every collector follows are in CLAUDE-stats.md; the short form:
+//
+//   * PER SEASON. statsdb lives in this season&#x27;s own database/ dir and is never
+//     shared or symlinked (bin/season-shared-dbs.sh moves meritdb + admindb
+//     only). A new season starts with an empty one, which is the point.
+//   * DDL HERE, called once from onmoduleload.nss - never from client enter
+//     (28 synchronous commits per login were felt as server lag).
+//   * No reserved table names: the engine owns meta, db and migrations in every
+//     campaign DB and refuses script statements against them (SQLITE_AUTH 23).
+//   * No per-hit writes: one row per deliberate player action or per event that
+//     matters (a boss kill), everything high-frequency as a per-day upsert.
+//   * RAW FACTS, NOT VERDICTS. Record who/what/when and let the wiki reader
+//     (GIT/nwn_manager, bin/nwn_wiki) apply every threshold, window and
+//     exclusion. Admin characters ARE recorded; the reader drops them against
+//     admindb.admins. A rule change then costs a wiki rebuild, not a repack.
+//
+// THE INCLUDE TRAP: this file is an include. Adding a CREATE TABLE here changes
+// what onmoduleload.ncs must contain, and nasher does not reliably recompile a
+// script whose include changed - build with repack-homers-lotr-clean and check
+// `strings onmoduleload.ncs | grep &lt;new table&gt;` (CLAUDE.md, &quot;Editing a .nss
+// include&quot;).
+
+const string STATS_DB = &quot;statsdb&quot;;
+
+// Idempotent - safe to call on every module load.
+void Stats_InitDb()
+{
+    // --- Donations Chest (roadmap: wiki-chest-stats; writer don_chest_dist) ---
+    // One row per player deposit/withdrawal. at = unix seconds. unit_value is
+    // the forge&#x27;s true value of ONE unit (ForgeItemValue(oItem, TRUE)), -1 when
+    // it could not be valued; the reader multiplies by stack, so a 99-stack of
+    // costly ammo can never overflow a 32-bit int here. stock = how the item
+    // first entered the chest when a script put it there: &quot;cheat&quot; (dev/test
+    // best-in-slot restock) or &quot;seed&quot; (the per-reset donations loot); &quot;&quot; for
+    // anything else. item_uuid is GetObjectUUID - &quot;&quot; when the item had already
+    // merged into another stack and no longer existed when the event ran.
+    sqlquery q = SqlPrepareQueryCampaign(STATS_DB,
+        &quot;CREATE TABLE IF NOT EXISTS chest_events (&quot; +
+        &quot;id INTEGER PRIMARY KEY AUTOINCREMENT,&quot; +
+        &quot;at INTEGER NOT NULL,&quot; +
+        &quot;cdkey TEXT NOT NULL,&quot; +
+        &quot;player TEXT,&quot; +
+        &quot;uuid TEXT,&quot; +
+        &quot;pc TEXT,&quot; +
+        &quot;is_dm INTEGER NOT NULL DEFAULT 0,&quot; +
+        &quot;action TEXT NOT NULL,&quot; +
+        &quot;item_uuid TEXT,&quot; +
+        &quot;resref TEXT,&quot; +
+        &quot;tag TEXT,&quot; +
+        &quot;name TEXT,&quot; +
+        &quot;stack INTEGER,&quot; +
+        &quot;unit_value INTEGER,&quot; +
+        &quot;stock TEXT)&quot;);
+    SqlStep(q);
+    q = SqlPrepareQueryCampaign(STATS_DB,
+        &quot;CREATE INDEX IF NOT EXISTS chest_events_item ON chest_events(item_uuid)&quot;);
+    SqlStep(q);
+
+    // --- Map exploration (roadmap: persistant-map-exploration; writer
+    // mapx_inc MapX_RecordStat) ---
+    // One row per character per area the first time it is fully explored
+    // (90% of tiles). at = unix seconds; xp = the one-time reward paid. The
+    // gameplay record lives in the character&#x27;s own DB; this is the wiki&#x27;s
+    // Explorer ranking source.
+    q = SqlPrepareQueryCampaign(STATS_DB,
+        &quot;CREATE TABLE IF NOT EXISTS area_explored (&quot; +
+        &quot;uuid TEXT NOT NULL,&quot; +
+        &quot;area TEXT NOT NULL,&quot; +
+        &quot;at INTEGER NOT NULL,&quot; +
+        &quot;xp INTEGER,&quot; +
+        &quot;cdkey TEXT,&quot; +
+        &quot;player TEXT,&quot; +
+        &quot;pc TEXT,&quot; +
+        &quot;PRIMARY KEY (uuid, area))&quot;);
+    SqlStep(q);
+}
+</code></pre>
+  </main>
+  <footer>generated by <a href="https://github.com/mrprice22/nwn-manager">nwn-manager</a> &mdash; <span id="wiki-generated-at" data-meta-url="../assets/meta.json"></span></footer>
+</body>
+</html>
