@@ -52,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import roadmap_auth as AUTH   # noqa: E402  (path set up immediately above)
 import roadmap_merit as MERIT   # noqa: E402  (meritdb access, shared with the CLI)
 import roadmap_public as PUBLIC   # noqa: E402  (the redacted anonymous projection)
+import roadmap_status as SERVER_STATUS   # noqa: E402  (the /status page, fed by bin/netmon)
 
 REPO = Path(__file__).resolve().parent.parent
 YAML_PATH = REPO / "roadmap.yaml"
@@ -2226,6 +2227,11 @@ ROUTE_CAPS: dict[str, str | tuple[str, ...]] = {
     # `view` does NOT imply it and it does not imply `view`.
     "/api/public-data": "view_public",
     "/api/version": ("view", "view_public"),
+    # Server status (bin/roadmap_status.py, fed by bin/netmon). Open to everyone
+    # the board is open to; the payload itself is what differs -- WiFi link and
+    # alerts are added server-side only for a `serverlog` holder.
+    "/status": ("view", "view_public"),
+    "/api/status": ("view", "view_public"),
     # Read-only merit views: a DM may look, but /api/award is gated on `merit`.
     # `merit_view` rather than `view` so a `tester` -- who must see the whole
     # backlog -- does not also see every player's balance and redemptions.
@@ -3601,6 +3607,13 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/" or self.path.startswith("/index"):
             self._send(200, render_page(self.user).encode("utf-8"),
                        "text/html; charset=utf-8")
+        elif self.path == "/status" or self.path.startswith("/status?"):
+            self._send(200, SERVER_STATUS.STATUS_PAGE.encode("utf-8"),
+                       "text/html; charset=utf-8")
+        elif self.path == "/api/status" or self.path.startswith("/api/status?"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            self._json(SERVER_STATUS.status_payload(q.get("range", ["24h"])[0],
+                                             detail=self.user.can("serverlog")))
         elif self.path == "/monitor" or self.path.startswith("/monitor?"):
             self._send(200, MONITOR_PAGE.encode("utf-8"),
                        "text/html; charset=utf-8")

@@ -485,6 +485,25 @@ picked up by the next `up`, nothing is armed, and `publish-and-arm` runs
 `refresh-nwsync` straight away instead of in a down window (nothing is being
 served, so there is no manifest/hak mismatch to avoid).
 
+### Host health: `bin/netmon` and roadmap.homerslotr.com/status
+
+`nwn-netmon.service` (host-level, runs from this repo like `roadmap-editor.service`)
+samples every 30 s: ping to the router and two public resolvers, the WiFi band/signal
+of the default route, and once a minute each realm's unit state plus its NWNX
+GameTickRate (tail-read of the ~2 GB/day perf file, never a scan). SQLite at
+`~/.local/state/nwn-netmon/netmon.sqlite3`, 35-day retention. `bin/netmon status`
+prints the last 15 minutes. Alerts (2.4 GHz band, router RTT > 15 ms, internet loss,
+a boot-enabled realm down) go to the journal, a desktop notification and the admin
+view of the page. Built 2026-12-04 after a week of lag that was the server's WiFi
+left on 2.4 GHz.
+
+`bin/roadmap_status.py` serves `/status` + `/api/status` from the roadmap editor,
+open to logged-out visitors. Public: uptime, tick rate, latency for the live season
+and boot-enabled archives. `serverlog` holders also get the WiFi link, alerts and the
+test realm. **Never put IPs, the gateway address or the WiFi network name in either
+payload, and never add a speed test** — it saturates the uplink and causes the lag it
+measures.
+
 ### Prod characters on the dev realm
 
 `bin/sync-vault-from-prod` copies player `.bic` files **one way, live realm → dev

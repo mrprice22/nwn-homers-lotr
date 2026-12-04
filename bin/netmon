@@ -1,0 +1,495 @@
+#!/usr/bin/env python3
+"""Host health collector: network latency, WiFi band, realm uptime, tick rate.
+
+Built 2026-12-04 after a week of lag that turned out to be the server's WiFi
+sitting on the crowded 2.4 GHz band (router RTT 26-230 ms; 3 ms on 5 GHz). One
+sample of this collector would have shown it on day one.
+
+    bin/netmon              # run forever (nwn-netmon.service does this)
+    bin/netmon --once       # one cycle, printed, nothing written
+    bin/netmon status       # last 15 minutes + open alerts, from the DB
+
+## What it measures, every 30 seconds
+
+* **ping** - 5 pings, 0.2 s apart, to the default gateway ("router") and to two
+  public resolvers (1.1.1.1, 9.9.9.9). Two, so one resolver having a bad minute
+  is not reported as the server's internet being down: the page uses the better.
+* **wifi** - which interface carries the default route and, when it is wireless,
+  its band, signal and bitrate (`iw dev <if> link`).
+* **realms** - every season repo under ~/GIT (the same discovery rule as
+  bin/watch-all-servers): unit active?, since when?, boot-enabled?, and the
+  NWNX Profiler GameTickRate samples of the last minute (slowest + median).
+
+## Cost to players
+
+Deliberately nothing they can feel. A cycle is ~15 pings (~1.3 KB of traffic),
+one `iw`, one `systemctl show` per realm and a 2 MB tail-read of each realm's
+perf file (the file is ~2 GB/day, so the read SEEKS to the end - never scan it;
+bin/perf-report over 24 h takes minutes). No speed tests, ever: a speed test
+saturates the uplink and causes the lag it would be measuring. The unit runs at
+Nice=15 with idle I/O, below every game server's slice.
+
+## Alerts
+
+Raised once on the transition, cleared once on recovery, stored in the `alerts`
+table, logged to the journal as `ALERT` and sent as a desktop notification
+(best effort). The admin view of roadmap.homerslotr.com/status shows open ones.
+
+* wifi-band       default route is on 2.4 GHz WiFi for 2 minutes
+* router-latency  median router RTT over the last 5 minutes > 15 ms
+* internet-loss   both resolvers lost > 10% of pings over the last 5 minutes
+* realm-down:<r>  a boot-enabled (live/archive) realm inactive for 2 minutes
+
+## Storage
+
+SQLite at ~/.local/state/nwn-netmon/netmon.sqlite3 (WAL), pruned past 35 days.
+bin/roadmap_status.py is the reader (the public /status page). Timestamps are
+unix seconds.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import signal
+import sqlite3
+import statistics
+import subprocess
+import sys
+import time
+from collections import deque
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+GIT_ROOT = REPO.parent
+DB_PATH = Path(os.environ.get(
+    "NETMON_DB", Path.home() / ".local/state/nwn-netmon/netmon.sqlite3"))
+UNIT_DIR = Path.home() / ".config/systemd/user"
+
+INTERVAL = 30            # seconds between cycles
+REALM_EVERY = 2          # realm/tick sample every Nth cycle (= once a minute)
+KEEP_DAYS = 35
+INTERNET_TARGETS = {"cloudflare": "1.1.1.1", "quad9": "9.9.9.9"}
+PING_COUNT = 5
+TICK_TAIL_BYTES = 2 * 1024 * 1024
+
+# Alert thresholds. Cycles, not seconds, so they read in the same unit as the
+# window deques below.
+BAND_CYCLES = 4                  # 2 min on 2.4 GHz
+LAT_WINDOW = 10                  # 5 min
+ROUTER_RTT_MS = 15.0
+LOSS_PCT = 10.0
+REALM_DOWN_SAMPLES = 2           # realm samples are once a minute -> 2 min
+BOOT_GRACE_S = 300               # no realm-down alerts in the first 5 min of boot
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS ping (
+  ts INTEGER NOT NULL, target TEXT NOT NULL, sent INTEGER, recv INTEGER,
+  rtt_min REAL, rtt_avg REAL, rtt_max REAL);
+CREATE INDEX IF NOT EXISTS ping_ts ON ping(ts);
+CREATE TABLE IF NOT EXISTS wifi (
+  ts INTEGER NOT NULL, iface TEXT, band TEXT, freq INTEGER, signal INTEGER,
+  tx_mbit REAL, rx_mbit REAL);
+CREATE INDEX IF NOT EXISTS wifi_ts ON wifi(ts);
+CREATE TABLE IF NOT EXISTS realm (
+  ts INTEGER NOT NULL, realm TEXT NOT NULL, role TEXT, label TEXT,
+  enabled INTEGER, active INTEGER, since INTEGER,
+  tick_min REAL, tick_med REAL, tick_n INTEGER);
+CREATE INDEX IF NOT EXISTS realm_ts ON realm(ts);
+CREATE TABLE IF NOT EXISTS alerts (
+  id INTEGER PRIMARY KEY, key TEXT NOT NULL, started INTEGER NOT NULL,
+  cleared INTEGER, message TEXT);
+CREATE INDEX IF NOT EXISTS alerts_open ON alerts(cleared);
+"""
+
+
+def log(msg: str) -> None:
+    print(f"[netmon] {msg}", flush=True)
+
+
+def run(cmd: list[str], timeout: float = 10) -> str:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True,
+                              timeout=timeout).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ------------------------------------------------------------------ probes --
+
+def default_route() -> tuple[str | None, str | None]:
+    """(gateway, interface) of the default route, or (None, None)."""
+    out = run(["ip", "-4", "route", "show", "default"])
+    best = None
+    for line in out.splitlines():
+        m_gw = re.search(r"\bvia (\S+)", line)
+        m_dev = re.search(r"\bdev (\S+)", line)
+        m_met = re.search(r"\bmetric (\d+)", line)
+        if m_gw and m_dev:
+            metric = int(m_met.group(1)) if m_met else 0
+            if best is None or metric < best[0]:
+                best = (metric, m_gw.group(1), m_dev.group(1))
+    return (best[1], best[2]) if best else (None, None)
+
+
+_PING_LOSS = re.compile(r"(\d+) packets transmitted, (\d+) (?:packets )?received")
+_PING_RTT = re.compile(r"= ([\d.]+)/([\d.]+)/([\d.]+)/")
+
+
+def ping(host: str) -> dict:
+    out = run(["ping", "-n", "-q", "-c", str(PING_COUNT), "-i", "0.2",
+               "-W", "1", host], timeout=PING_COUNT * 1.5 + 5)
+    m = _PING_LOSS.search(out)
+    sent, recv = (int(m.group(1)), int(m.group(2))) if m else (PING_COUNT, 0)
+    r = _PING_RTT.search(out)
+    mn, avg, mx = (float(r.group(1)), float(r.group(2)), float(r.group(3))) if r else (None, None, None)
+    return {"sent": sent, "recv": recv, "rtt_min": mn, "rtt_avg": avg, "rtt_max": mx}
+
+
+def wifi(iface: str | None) -> dict:
+    if not iface:
+        return {"iface": None, "band": "none"}
+    if not (Path("/sys/class/net") / iface / "wireless").exists():
+        return {"iface": iface, "band": "wired"}
+    out = run(["iw", "dev", iface, "link"])
+    if "Not connected" in out or not out:
+        return {"iface": iface, "band": "disconnected"}
+    def num(pat):
+        m = re.search(pat, out)
+        return float(m.group(1)) if m else None
+    freq = num(r"freq:\s*([\d.]+)")
+    band = None
+    if freq:
+        band = "2.4" if freq < 3000 else "5" if freq < 5925 else "6"
+    sig = num(r"signal:\s*(-?\d+)")
+    return {"iface": iface, "band": band, "freq": int(freq) if freq else None,
+            "signal": int(sig) if sig is not None else None,
+            "tx_mbit": num(r"tx bitrate:\s*([\d.]+)"),
+            "rx_mbit": num(r"rx bitrate:\s*([\d.]+)")}
+
+
+def load_env(path: Path) -> dict:
+    """server.env as a dict without executing it (it also runs podman)."""
+    out: dict[str, str] = {}
+    for name in (path, path.with_name("server.env.local")):
+        if not name.is_file():
+            continue
+        for line in name.read_text(encoding="utf-8", errors="replace").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, _, v = line.partition("=")
+            k = k.strip()
+            if not k.replace("_", "").isalnum():
+                continue
+            v = v.split("#", 1)[0].strip().strip('"').strip("'")
+            out[k] = os.path.expandvars(v.replace("$HOME", str(Path.home())))
+    return out
+
+
+def realms() -> list[dict]:
+    """Every season repo, by the one discovery rule the tooling shares."""
+    found = []
+    for repo in sorted(GIT_ROOT.glob("nwn_homers_lotr*")):
+        env_path = repo / "server.env"
+        if not env_path.is_file():
+            continue
+        cfg = load_env(env_path)
+        if not cfg.get("NWN_CONTAINER_NAME"):
+            continue
+        role = cfg.get("SEASON_ROLE", "")
+        num = cfg.get("SEASON_NUM", "")
+        label = "Test realm" if role == "dev" else (f"Season {num}" if num else repo.name)
+        unit = f"nwn-season-server@{repo.name}.service"
+        found.append({
+            "realm": repo.name, "role": role, "label": label, "unit": unit,
+            "enabled": (UNIT_DIR / "default.target.wants" / unit).exists(),
+            "run_dir": Path(cfg.get("NWN_RUN_DIR", "")).expanduser()
+                       if cfg.get("NWN_RUN_DIR") else None,
+        })
+    return found
+
+
+def unit_state(unit: str) -> tuple[bool, int | None]:
+    out = run(["systemctl", "--user", "show", "--timestamp=unix",
+               "-p", "ActiveState", "-p", "ActiveEnterTimestamp", unit])
+    kv = dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
+    active = kv.get("ActiveState") == "active"
+    since = None
+    ts = kv.get("ActiveEnterTimestamp", "")
+    if active and ts.startswith("@"):
+        try:
+            since = int(ts[1:])
+        except ValueError:
+            pass
+    return active, since
+
+
+def tick_rate(run_dir: Path | None, now: float, window: int = 60) -> tuple:
+    """(slowest, median, n) GameTickRate over the last `window` seconds.
+
+    Seeks to the tail of the newest perf file -- never reads the whole thing.
+    """
+    if not run_dir:
+        return None, None, 0
+    perf = run_dir / "perf"
+    try:
+        files = sorted(perf.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+    except OSError:
+        return None, None, 0
+    if not files or now - files[-1].stat().st_mtime > 120:
+        return None, None, 0
+    try:
+        with open(files[-1], "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - TICK_TAIL_BYTES))
+            tail = fh.read()
+    except OSError:
+        return None, None, 0
+    cutoff_ns = int((now - window) * 1e9)
+    vals = []
+    for line in tail.split(b"\n"):
+        if b"GameTickRate" not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue          # the first line of the tail is usually partial
+        if rec.get("ts", 0) >= cutoff_ns:
+            c = rec.get("f", {}).get("Count")
+            if isinstance(c, (int, float)):
+                vals.append(float(c))
+    if not vals:
+        return None, None, 0
+    return min(vals), statistics.median(vals), len(vals)
+
+
+# ------------------------------------------------------------------ alerts --
+
+class Alerts:
+    def __init__(self, db: sqlite3.Connection | None):
+        self.db = db
+        self.open: dict[str, int] = {}
+        if db is not None:
+            for aid, key in db.execute("SELECT id, key FROM alerts WHERE cleared IS NULL"):
+                self.open[key] = aid
+
+    def set(self, key: str, firing: bool, message: str) -> None:
+        now = int(time.time())
+        if firing and key not in self.open:
+            log(f"ALERT raised: {key}: {message}")
+            notify(f"Homer's LotR: {message}")
+            if self.db is not None:
+                cur = self.db.execute(
+                    "INSERT INTO alerts(key, started, message) VALUES (?,?,?)",
+                    (key, now, message))
+                self.open[key] = cur.lastrowid
+            else:
+                self.open[key] = -1
+        elif not firing and key in self.open:
+            log(f"ALERT cleared: {key}")
+            if self.db is not None:
+                self.db.execute("UPDATE alerts SET cleared=? WHERE id=?",
+                                (now, self.open[key]))
+            del self.open[key]
+
+
+def notify(msg: str) -> None:
+    """Best effort desktop notification; silent when there is no session bus."""
+    run(["notify-send", "--urgency=critical", "--app-name=netmon",
+         "Server health", msg], timeout=5)
+
+
+def boot_age() -> float:
+    try:
+        return float(Path("/proc/uptime").read_text().split()[0])
+    except (OSError, ValueError, IndexError):
+        return 1e9
+
+
+# -------------------------------------------------------------------- loop --
+
+def open_db() -> sqlite3.Connection:
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(DB_PATH, isolation_level=None, timeout=10)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA synchronous=NORMAL")
+    db.executescript(SCHEMA)
+    return db
+
+
+class Monitor:
+    def __init__(self, db: sqlite3.Connection | None):
+        self.db = db
+        self.alerts = Alerts(db)
+        self.cycle = 0
+        self.band_hist: deque = deque(maxlen=BAND_CYCLES)
+        self.router_hist: deque = deque(maxlen=LAT_WINDOW)
+        self.loss_hist: deque = deque(maxlen=LAT_WINDOW)
+        self.realm_down: dict[str, int] = {}
+        self.last_prune = 0.0
+
+    def once(self) -> dict:
+        now = time.time()
+        ts = int(now)
+        gw, iface = default_route()
+        pings = {}
+        if gw:
+            pings["router"] = ping(gw)
+        for name, host in INTERNET_TARGETS.items():
+            pings[name] = ping(host)
+        w = wifi(iface)
+        rows = {"ts": ts, "gateway_found": bool(gw), "ping": pings, "wifi": w}
+
+        if self.cycle % REALM_EVERY == 0:
+            rr = []
+            for r in realms():
+                active, since = unit_state(r["unit"])
+                tmin, tmed, tn = tick_rate(r["run_dir"], now) if active else (None, None, 0)
+                rr.append({**{k: r[k] for k in ("realm", "role", "label", "enabled")},
+                           "active": active, "since": since,
+                           "tick_min": tmin, "tick_med": tmed, "tick_n": tn})
+            rows["realms"] = rr
+
+        if self.db is not None:
+            self.write(rows)
+        self.evaluate(rows)
+        self.cycle += 1
+        if self.db is not None and now - self.last_prune > 3600:
+            cut = ts - KEEP_DAYS * 86400
+            for t in ("ping", "wifi", "realm"):
+                self.db.execute(f"DELETE FROM {t} WHERE ts < ?", (cut,))
+            self.db.execute("DELETE FROM alerts WHERE cleared IS NOT NULL AND cleared < ?", (cut,))
+            self.last_prune = now
+        return rows
+
+    def write(self, rows: dict) -> None:
+        ts = rows["ts"]
+        db = self.db
+        db.execute("BEGIN")
+        for target, p in rows["ping"].items():
+            db.execute("INSERT INTO ping VALUES (?,?,?,?,?,?,?)",
+                       (ts, target, p["sent"], p["recv"], p["rtt_min"],
+                        p["rtt_avg"], p["rtt_max"]))
+        w = rows["wifi"]
+        db.execute("INSERT INTO wifi VALUES (?,?,?,?,?,?,?)",
+                   (ts, w.get("iface"), w.get("band"), w.get("freq"),
+                    w.get("signal"), w.get("tx_mbit"), w.get("rx_mbit")))
+        for r in rows.get("realms", []):
+            db.execute("INSERT INTO realm VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       (ts, r["realm"], r["role"], r["label"], int(r["enabled"]),
+                        int(r["active"]), r["since"], r["tick_min"],
+                        r["tick_med"], r["tick_n"]))
+        db.execute("COMMIT")
+
+    def evaluate(self, rows: dict) -> None:
+        w = rows["wifi"]
+        self.band_hist.append(w.get("band"))
+        on24 = len(self.band_hist) == BAND_CYCLES and all(b == "2.4" for b in self.band_hist)
+        self.alerts.set("wifi-band", on24,
+                        "server WiFi is on the 2.4 GHz band (expect lag) - switch it back to 5 GHz")
+
+        r = rows["ping"].get("router")
+        if r and r["rtt_avg"] is not None:
+            self.router_hist.append(r["rtt_avg"])
+        slow = (len(self.router_hist) >= LAT_WINDOW // 2
+                and statistics.median(self.router_hist) > ROUTER_RTT_MS)
+        self.alerts.set("router-latency", slow,
+                        f"server-to-router latency is high "
+                        f"(median {statistics.median(self.router_hist):.0f} ms over 5 min)"
+                        if self.router_hist else "server-to-router latency is high")
+
+        losses = [100.0 * (p["sent"] - p["recv"]) / p["sent"]
+                  for k, p in rows["ping"].items() if k in INTERNET_TARGETS and p["sent"]]
+        if losses:
+            self.loss_hist.append(min(losses))
+        lossy = (len(self.loss_hist) >= LAT_WINDOW // 2
+                 and statistics.mean(self.loss_hist) > LOSS_PCT)
+        self.alerts.set("internet-loss", lossy,
+                        "the server is losing packets to the internet (>10% over 5 min)")
+
+        if "realms" in rows:
+            grace = boot_age() < BOOT_GRACE_S
+            for rr in rows["realms"]:
+                if not rr["enabled"] or rr["role"] not in ("live", "archive"):
+                    continue
+                n = 0 if rr["active"] else self.realm_down.get(rr["realm"], 0) + 1
+                self.realm_down[rr["realm"]] = n
+                self.alerts.set(f"realm-down:{rr['realm']}",
+                                n >= REALM_DOWN_SAMPLES and not grace,
+                                f"{rr['label']} server is down")
+
+
+def loop() -> int:
+    db = open_db()
+    mon = Monitor(db)
+    stop = {"now": False}
+
+    def _stop(*_):
+        stop["now"] = True
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+    log(f"started; db={DB_PATH} interval={INTERVAL}s")
+    while not stop["now"]:
+        t0 = time.monotonic()
+        try:
+            mon.once()
+        except sqlite3.Error as exc:
+            log(f"warn: db write failed: {exc}")
+        except Exception as exc:  # noqa: BLE001 -- a monitor must not die on one bad probe
+            log(f"warn: cycle failed: {exc!r}")
+        remaining = INTERVAL - (time.monotonic() - t0)
+        while remaining > 0 and not stop["now"]:
+            time.sleep(min(1.0, remaining))
+            remaining -= 1.0
+    log("stopped")
+    return 0
+
+
+def status() -> int:
+    if not DB_PATH.exists():
+        print("no data yet (is nwn-netmon.service running?)")
+        return 1
+    db = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
+    since = int(time.time()) - 900
+    print("last 15 minutes:")
+    for target, n, avg, mx, sent, recv in db.execute(
+            "SELECT target, COUNT(*), AVG(rtt_avg), MAX(rtt_max), SUM(sent), SUM(recv) "
+            "FROM ping WHERE ts >= ? GROUP BY target ORDER BY target", (since,)):
+        loss = 100.0 * (sent - recv) / sent if sent else 0
+        print(f"  {target:<11} avg {avg or 0:6.1f} ms  worst {mx or 0:6.1f} ms  loss {loss:4.1f}%  ({n} checks)")
+    row = db.execute("SELECT iface, band, signal, tx_mbit FROM wifi ORDER BY ts DESC LIMIT 1").fetchone()
+    if row:
+        print(f"  link        {row[0]}  band {row[1]}  signal {row[2]} dBm  tx {row[3]} Mbit/s")
+    for realm, label, active, tmin, tmed in db.execute(
+            "SELECT realm, label, active, tick_min, tick_med FROM realm "
+            "WHERE ts = (SELECT MAX(ts) FROM realm)"):
+        tick = f"  ticks/s slowest {tmin:.0f} median {tmed:.0f}" if tmin else ""
+        print(f"  {label:<11} {'up' if active else 'DOWN'}{tick}")
+    alerts = db.execute("SELECT key, started, message FROM alerts WHERE cleared IS NULL").fetchall()
+    print("open alerts:" if alerts else "open alerts: none")
+    for key, started, msg in alerts:
+        print(f"  {time.strftime('%Y-%m-%d %H:%M', time.localtime(started))}  {key}: {msg}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("command", nargs="?", default="run", choices=("run", "status"))
+    ap.add_argument("--once", action="store_true",
+                    help="run one cycle, print it, write nothing")
+    args = ap.parse_args()
+    if args.once:
+        print(json.dumps(Monitor(None).once(), indent=2, default=str))
+        return 0
+    if args.command == "status":
+        return status()
+    return loop()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

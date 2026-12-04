@@ -1,0 +1,21 @@
+[Unit]
+Description=Homer's LotR host health collector (network latency, WiFi band, realm uptime, tick rate)
+Documentation=file:///var/home/james/GIT/nwn_homers_lotr/bin/netmon
+# Host-level, not per season: one collector watches every realm. It lives in
+# the dev repo like roadmap-editor.service, so it never needs a promotion.
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/home/james/GIT/nwn_homers_lotr
+ExecStart=/usr/bin/python3 /var/home/james/GIT/nwn_homers_lotr/bin/netmon
+Restart=always
+RestartSec=30
+# Below every game server: the live slice outranks this by weight, and a
+# monitor that competed with the thing it monitors would be measuring itself.
+Nice=15
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=default.target
