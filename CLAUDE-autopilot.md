@@ -432,6 +432,11 @@ bin/publish-and-arm "<the same>"                                       # touched
 **Always pass the message as an argument.** Both scripts prompt interactively when given
 none, and an unattended loop must never block on a prompt.
 
+**The test realm is usually OFF** (on demand since 2026-12-04, see CLAUDE.md "The
+dev/test realm is on demand"). Run step 6b anyway: with the realm down both scripts
+install the build without arming, and it loads on the admin's next `bin/test-realm up`.
+**Never start the realm yourself** to make an item testable.
+
 Neither script kicks anyone: `reboot-on-empty` warns the players who are on, shows joiners
 a notice, and the realm cycles onto the new build the moment it next empties. Both are
 **dev-realm only** — they refuse to run from a season repo — which is what keeps this

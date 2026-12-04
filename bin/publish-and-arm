@@ -195,7 +195,12 @@ if (( DO_REPACK )); then
 else
   echo "       (no repack — --no-repack)"
 fi
-if (( FULL )); then
+# shellcheck source=bin/season-unit.sh
+. "$PROJECT_ROOT/bin/season-unit.sh"
+if ! systemctl --user is-active --quiet "$(season_server_unit "$PROJECT_ROOT")"; then
+  if (( FULL )); then plan "test realm is OFF: refresh-nwsync --force now (no arm)"
+  else plan "test realm is OFF: refresh-nwsync now (no arm)"; fi
+elif (( FULL )); then
   plan "arm reboot-on-empty --nwsync-force (every blob rewritten)"
 else
   plan "arm reboot-on-empty --nwsync (manifest rebuilt in the down window)"
@@ -260,6 +265,28 @@ fi
 # after a failed build would cycle the realm onto the PREVIOUS module, spend
 # twenty minutes of downtime republishing the manifest it already had, and look
 # exactly like the change not taking effect.
+
+# The dev realm is on demand (bin/test-realm). When it is down nobody is being
+# served, so there is no running server for a fresh manifest to mismatch -- the
+# reason the rebuild normally waits for the down window -- and arming would do
+# nothing (bin/serve clears the flag at startup). Rebuild the manifest now, so
+# the next `bin/test-realm up` starts on the new haks with clients able to fetch
+# them.
+# shellcheck source=bin/season-unit.sh
+. "$PROJECT_ROOT/bin/season-unit.sh"
+if ! systemctl --user is-active --quiet "$(season_server_unit "$PROJECT_ROOT")"; then
+  echo
+  echo "==> test realm is OFF: refreshing NWSync now instead of arming"
+  if (( FULL )); then
+    "$PROJECT_ROOT/bin/refresh-nwsync" --force
+  else
+    "$PROJECT_ROOT/bin/refresh-nwsync"
+  fi
+  echo
+  echo "Done. The build and manifest load on the next 'bin/test-realm up'."
+  exit 0
+fi
+
 echo
 echo "==> arming reboot-on-empty"
 if (( FULL )); then

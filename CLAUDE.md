@@ -465,6 +465,26 @@ words simply falls back to its type emoji, and everything that is not an emoji c
 is stripped out of the ones it did answer. If the box is unreachable it warns and emits the deterministic
 notes, so `--flavor` is never the difference between output and no output.
 
+### The dev/test realm is on demand
+
+**Since 2026-12-04 the dev realm is OFF by default.** Its server unit is not hooked
+into `default.target` (`bin/season-units.sh` leaves the `SEASON_ROLE=dev` server out
+and removes any old boot link on `--enable`), so the daily reboot switches it off and
+it stays off until the admin asks for a UAT session. The live and archive seasons
+(S3, S2) still start on every boot.
+
+```
+bin/test-realm up       # start for UAT (stays up until `down` or the next daily reboot)
+bin/test-realm down     # clean stop; refuses while players are on (--force)
+bin/test-realm status
+```
+
+**Do not start the test realm unless the admin asks for it.** `bin/rebuild-and-arm`
+and `bin/publish-and-arm` still work while it is down: the build is installed and
+picked up by the next `up`, nothing is armed, and `publish-and-arm` runs
+`refresh-nwsync` straight away instead of in a down window (nothing is being
+served, so there is no manifest/hak mismatch to avoid).
+
 ### Prod characters on the dev realm
 
 `bin/sync-vault-from-prod` copies player `.bic` files **one way, live realm → dev

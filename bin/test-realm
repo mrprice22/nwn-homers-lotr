@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# test-realm — switch the dev/test realm on for a UAT session, and off again.
+#
+# Since 2026-12-04 the dev realm is OFF BY DEFAULT. It is not started at boot
+# (bin/season-units.sh deliberately leaves the SEASON_ROLE=dev server unit out of
+# default.target), so the 03:03 daily reboot also switches it off. The live and
+# archive seasons are untouched: they still start on every boot.
+#
+#   bin/test-realm up        # start it for UAT, then follow the log until it loads
+#   bin/test-realm up --no-watch
+#   bin/test-realm down      # clean stop (refuses while players are on; --force)
+#   bin/test-realm status    # running? who's on? is it set to start at boot?
+#
+# Once up it stays up until `down` or the next daily reboot -- nothing else turns
+# it off. A build published while it is down (bin/rebuild-and-arm,
+# bin/publish-and-arm) is simply picked up by the next `up`.
+#
+# Dev-realm only: it refuses to run from a season repo, so it can never stop the
+# live season by accident.
+set -euo pipefail
+
+PROJECT_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck disable=SC1091
+. "$PROJECT_ROOT/server.env"
+# shellcheck source=bin/season-unit.sh
+. "$PROJECT_ROOT/bin/season-unit.sh"
+
+if [[ ${SEASON_ROLE:-} != dev ]]; then
+  echo "error: test-realm drives the dev realm only (this repo is SEASON_ROLE=${SEASON_ROLE:-unset})." >&2
+  echo "       Season realms start at boot and are managed with bin/server-restart / bin/server-stop." >&2
+  exit 2
+fi
+
+UNIT=$(season_server_unit "$PROJECT_ROOT")
+
+# Who is online, by the same session parser the wiki roster and bin/prod-busy
+# use, so "online" has one definition on this box. Prints one name per line;
+# exits 2 when the logs cannot be read (unknown is not "empty").
+online_players() {
+  python3 - "$PROJECT_ROOT" "$NWN_RUN_DIR" <<'PY'
+import importlib.util, sys
+from pathlib import Path
+repo, run_dir = Path(sys.argv[1]), Path(sys.argv[2])
+try:
+    spec = importlib.util.spec_from_file_location("_pos", repo / "bin" / "push-online-status.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    for s in mod.online_accounts([run_dir], run_dir / "activity-sessions.json"):
+        print(s.get("player") or "?")
+except Exception as e:  # noqa: BLE001 -- any failure means "cannot tell"
+    print(f"cannot read sessions: {e}", file=sys.stderr)
+    sys.exit(2)
+PY
+}
+
+boot_state() {
+  # `is-enabled` on a linked instance reports "linked"/"enabled" ambiguously;
+  # what actually starts it at boot is the default.target.wants link.
+  if [[ -e $HOME/.config/systemd/user/default.target.wants/$UNIT ]]; then
+    echo "STARTS AT BOOT (expected off -- re-run bin/season-units.sh --enable)"
+  else
+    echo "off at boot (on demand only)"
+  fi
+}
+
+cmd=${1:-status}
+shift || true
+WATCH=1
+FORCE=0
+for a in "$@"; do
+  case "$a" in
+    --no-watch) WATCH=0 ;;
+    --force)    FORCE=1 ;;
+    *) echo "error: unknown arg: $a" >&2; exit 2 ;;
+  esac
+done
+
+case "$cmd" in
+  up|start|on)
+    if systemctl --user is-active --quiet "$UNIT"; then
+      echo "test realm already running ($UNIT)."
+      exit 0
+    fi
+    echo "==> starting the test realm ($UNIT)"
+    systemctl --user start "$UNIT"
+    echo "started. It stays up until 'bin/test-realm down' or the next daily reboot."
+    if (( WATCH )) && [[ -t 1 ]]; then
+      echo "Following the log (Ctrl+C closes this; the realm keeps running)..."
+      sleep 2
+      exec "$PROJECT_ROOT/bin/watch-server"
+    fi
+    ;;
+  down|stop|off)
+    if ! systemctl --user is-active --quiet "$UNIT"; then
+      echo "test realm already stopped."
+      exit 0
+    fi
+    set +e
+    who=$(online_players); rc=$?
+    set -e
+    if (( ! FORCE )); then
+      if (( rc != 0 )); then
+        echo "refusing: cannot tell who is online (see above). Re-run with --force to stop anyway." >&2
+        exit 1
+      fi
+      if [[ -n $who ]]; then
+        echo "refusing: players are on the test realm:" >&2
+        printf '  %s\n' $who >&2
+        echo "Re-run with --force to disconnect them." >&2
+        exit 1
+      fi
+    fi
+    echo "==> stopping the test realm ($UNIT)"
+    systemctl --user stop "$UNIT" || true
+    # bin/serve's wrapper shell can outlive the 45s stop timeout after the
+    # container itself has exited cleanly; systemd then SIGABRTs it and marks
+    # the unit "failed". The realm IS down -- clear the misleading state.
+    systemctl --user reset-failed "$UNIT" 2>/dev/null || true
+    if systemctl --user is-active --quiet "$UNIT"; then
+      echo "WARNING: still active -- check: systemctl --user status $UNIT" >&2
+      exit 1
+    fi
+    echo "stopped."
+    ;;
+  status)
+    state=$(systemctl --user is-active "$UNIT" 2>/dev/null || true)
+    echo "unit    : $UNIT"
+    echo "state   : $state"
+    echo "boot    : $(boot_state)"
+    if [[ $state == active ]]; then
+      set +e
+      who=$(online_players); rc=$?
+      set -e
+      if (( rc != 0 )); then echo "online  : unknown"
+      elif [[ -z $who ]]; then echo "online  : nobody"
+      else echo "online  : $(echo "$who" | paste -sd, -)"
+      fi
+    fi
+    ;;
+  -h|--help|help)
+    sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'
+    ;;
+  *)
+    echo "error: unknown command '$cmd' (up | down | status)" >&2
+    exit 2
+    ;;
+esac

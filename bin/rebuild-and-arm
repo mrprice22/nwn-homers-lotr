@@ -60,6 +60,17 @@ echo "==> repack (--no-smoke): $PROJECT_ROOT"
 # Only arm on a clean build — `set -e` above means we never get here otherwise.
 # Arming after a failed repack would cycle the realm onto the PREVIOUS module and
 # look exactly like the new build not taking effect.
+#
+# The dev realm is on demand (bin/test-realm). When it is down there is nothing
+# to arm -- bin/serve clears the flag at startup anyway -- and the new .mod is
+# already in place, so the next `bin/test-realm up` loads it.
+# shellcheck source=bin/season-unit.sh
+. "$PROJECT_ROOT/bin/season-unit.sh"
+if ! systemctl --user is-active --quiet "$(season_server_unit "$PROJECT_ROOT")"; then
+  echo
+  echo "==> test realm is OFF: not arming. The build loads on the next 'bin/test-realm up'."
+  exit 0
+fi
 echo
 echo "==> arming reboot-on-empty"
 "$PROJECT_ROOT/bin/reboot-on-empty" "$MSG"

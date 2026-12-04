@@ -18,6 +18,8 @@
 #   bin/season-units.sh                 # dry run — show what would change
 #   bin/season-units.sh --install       # write + daemon-reload (does NOT enable or start)
 #   bin/season-units.sh --enable        # --install, then enable the server/backup/wiki/path units
+#                                       # (a SEASON_ROLE=dev server is on demand: never enabled
+#                                       #  at boot -- see bin/test-realm)
 #   bin/season-units.sh --remove        # disable + remove THIS instance's units and env file
 #
 # Enabling is deliberately a separate step: installing the units next to the old
@@ -72,7 +74,7 @@ for a in "$@"; do
     --install) MODE=install ;;
     --enable)  MODE=enable ;;
     --remove)  MODE=remove ;;
-    -h|--help) sed -n '2,28p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
+    -h|--help) sed -n '2,30p' "${BASH_SOURCE[0]}" | sed 's/^# \?//'; exit 0 ;;
     *) echo "error: unknown arg: $a" >&2; exit 2 ;;
   esac
 done
@@ -105,6 +107,22 @@ PATH_UNIT="nwn-season-empty-restart@$INSTANCE.path"
 # timer that could only ever refuse.
 if [[ ${SEASON_ROLE:-} == dev ]]; then
   ENABLE_UNITS+=("nwn-season-vault-sync@$INSTANCE.timer")
+fi
+
+# The dev realm is ON DEMAND (2026-12-04): its server is not started at boot, so
+# the daily reboot leaves it off until the admin asks for a UAT session with
+# bin/test-realm up. Every other role still starts with the box. Dropping it
+# from ENABLE_UNITS is not enough on its own -- an instance enabled before this
+# rule keeps its default.target.wants link -- so --enable also removes that link
+# below. (Not `systemctl disable`: on a linked instance that would unlink the
+# unit file itself, not just the boot hook.)
+SERVER_ON_DEMAND=0
+if [[ ${SEASON_ROLE:-} == dev ]]; then
+  SERVER_ON_DEMAND=1
+  for i in "${!ENABLE_UNITS[@]}"; do
+    [[ ${ENABLE_UNITS[$i]} == "nwn-season-server@$INSTANCE.service" ]] && unset 'ENABLE_UNITS[i]'
+  done
+  ENABLE_UNITS=("${ENABLE_UNITS[@]}")
 fi
 
 # The who's-online pusher is armed wherever a push URL is configured, NOT by
@@ -297,6 +315,15 @@ if [[ $MODE == enable ]]; then
     systemctl --user enable "$u"
   done
 
+  if (( SERVER_ON_DEMAND )); then
+    BOOT_LINK="$UNIT_DIR/default.target.wants/nwn-season-server@$INSTANCE.service"
+    if [[ -L $BOOT_LINK || -e $BOOT_LINK ]]; then
+      rm -f "$BOOT_LINK"
+      systemctl --user daemon-reload
+      echo "removed $BOOT_LINK (dev realm is on demand -- bin/test-realm up)"
+    fi
+  fi
+
   # A .path unit only watches while it is ACTIVE — enabling alone just queues it
   # for the next boot, so reboot-on-empty would silently do nothing until then.
   # Starting a watcher is harmless (unlike starting the server, which stays a
@@ -314,8 +341,13 @@ if [[ $MODE == enable ]]; then
   fi
 
   echo
-  echo "Enabled. The server is NOT started — start it when ready:"
-  echo "  systemctl --user start nwn-season-server@$INSTANCE.service"
+  if (( SERVER_ON_DEMAND )); then
+    echo "Enabled. The dev server is ON DEMAND: not started at boot, nor now."
+    echo "  start for UAT: bin/test-realm up      stop: bin/test-realm down"
+  else
+    echo "Enabled. The server is NOT started — start it when ready:"
+    echo "  systemctl --user start nwn-season-server@$INSTANCE.service"
+  fi
   echo
   echo "The legacy homers-lotr-* units are still installed. Once this instance is"
   echo "proven across a stop/start and a reboot, disable them — note '--now', or"
