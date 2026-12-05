@@ -42,6 +42,11 @@ string GetCodeExpiration(string sCodeLower)
     if (sCodeLower == "secondbreakfast") return "2026-12-31";
     if (sCodeLower == "thirdagefounder") return "2026-12-31";
     if (sCodeLower == "newtomiddleearth") return "2026-12-31";
+
+    // Make-good for rolled loot that lost its elemental immunity before the
+    // 2026-12-04 fix (roadmap: lo-imm-affix-dropped): two Shards of Fate, so
+    // the affected item can be reforged. One week only.
+    if (sCodeLower == "fatemended") return "2026-12-11";
     return "";
 }
 
@@ -106,6 +111,12 @@ int ApplyCodeBenefit(string sCodeLower, object oPC)
     if (sCodeLower == "thirdagefounder")
     {
         CreateItemOnObject("s3founderrod", oPC);
+        return TRUE;
+    }
+    if (sCodeLower == "fatemended")
+    {
+        int k;
+        for (k = 0; k < 2; k++) CreateItemOnObject("lo_fate_shard", oPC);
         return TRUE;
     }
     if (sCodeLower == "newtomiddleearth")
