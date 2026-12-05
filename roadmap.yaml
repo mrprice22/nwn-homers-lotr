@@ -12666,7 +12666,7 @@ ideas:
     title: "Chronicle: adopt fate_core_llm as the world engine (container, pin, upstream feed + world step)"
     group: progression
     epic: season-chronicle
-    status: soon
+    status: wip
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
@@ -12674,23 +12674,22 @@ ideas:
     notes: "<div>Use the fate-gm package (mrprice22/fate_core_llm) as the chronicle's world store and rules engine. It needs Python 3.12, so it runs in a podman python:3.12-slim container. Contribute the generic pieces upstream (milestones M108-M113: Linux runtime, external event feed, offline world step, agent-GM backend, outbound documents, NPC lines). The module pins a commit in chronicle/fate_gm.pin and vendors the contracts.</div>"
     design_questions:
       - question: "Approve the DESIGN.md §15 addendum drafted at fate_core_llm/docs/proposals/external-feeds-and-worldstep.md (feed + world step + agent GM proposes / engine applies, fate points only on characters with a sheet)? It is spec, so it needs your sign-off before any upstream code."
-        status: open
-        answer: null
+        status: answered
+        answer: "Approved 2026-12-05. Folded into fate_core_llm DESIGN.md as section 15, with phase P24 (M108-M113) in its ROADMAP.yml and OQ-12/OQ-13 answered with the recommendations."
 
   - id: chronicle-deed-ingest
     title: "Chronicle: record every character's deeds from the data the server already keeps"
     group: progression
     epic: season-chronicle
-    status: soon
+    status: wip
     type: Enhancement
     player: "HomelessSon (Server Admin)"
     date: "2026-12-05"
-    depends_on: [chronicle-fate-dependency]
-    notes: "<div>A nightly host job reads the season's existing databases read-only (boss kills, level-ups, exploration, server firsts, deaths, faction standing, daily/weekly quests, play sessions) and records them as deeds in the chronicle. No new gameplay and nothing written into the game's databases; admin characters are excluded.</div>"
+    notes: "<div>An hourly host job reads the season's existing databases read-only (boss kills, level-ups, exploration, server firsts, deaths, faction standing, daily/weekly quests, play sessions) and records them as deeds in the chronicle. No new gameplay and nothing written into the game's databases; admin characters are excluded.</div>"
     design_questions:
       - question: "May the ingest read Season 3's LIVE databases (read-only, no module change, nothing promoted) so real deeds are recorded from now on, with a prologue backfill from the season's start (2026-11-29)? Proposed: yes. Dev has almost no play data, so without this the chronicle has nothing real to say until a promotion."
-        status: open
-        answer: null
+        status: answered
+        answer: "Yes (2026-12-05). Recording started the same day: bin/chronicle/ingest.py backfilled 882 deeds from 12 characters, and nwn-season-chronicle-ingest@nwn_homers_lotr_s3.timer records new ones hourly."
 
   - id: chronicle-influence-model
     title: "Chronicle: influence — which powers your deeds help or anger"

@@ -1,0 +1,16 @@
+[Unit]
+Description=Season Chronicle: record new deeds hourly (season instance %i)
+Documentation=file://%h/GIT/nwn_homers_lotr/bin/chronicle/ingest.py
+
+[Timer]
+Unit=nwn-season-chronicle-ingest@%i.service
+# Event tables (boss kills, level-ups) keep their own history, so a missed hour loses
+# nothing. Hourly is for the counters and the faction snapshot: a run only sees the
+# value at the moment it reads, so two faction switches inside one tick collapse into one.
+OnBootSec=10min
+OnUnitActiveSec=1h
+AccuracySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
