@@ -8,6 +8,8 @@ sample of this collector would have shown it on day one.
     bin/netmon              # run forever (nwn-netmon.service does this)
     bin/netmon --once       # one cycle, printed, nothing written
     bin/netmon status       # last 15 minutes + open alerts, from the DB
+    bin/netmon backfill     # fill gaps in realm uptime from the systemd journal
+                            # (also done at every start; --dry-run to preview)
 
 ## What it measures, every 30 seconds
 
@@ -310,6 +312,172 @@ def boot_age() -> float:
         return 1e9
 
 
+# ---------------------------------------------------------------- backfill --
+#
+# 2026-12-05: the SSD that holds this repo did not mount in time at the 03:10
+# boot, so this unit (a symlink into the repo) could not even be loaded, and the
+# realm table had nothing from 03:04 to 16:16 -- across an 8-hour outage of both
+# seasons. Uptime is the share of samples that were up, so the outage simply did
+# not exist on the /status page (100.0%). A monitor that can be down at the same
+# time as the thing it monitors must not let its own silence read as "fine".
+#
+# So every gap in the realm samples is filled, one row a minute, from the record
+# that outlives this process: systemd's journal of each server unit (Started =
+# up; Stopped / Failed / Deactivated = down; and a new boot starts every unit
+# down until its Started). Rows written this way carry source='journal' and no
+# tick rate. Runs at every start (the gap up to "now") and on demand
+# (`bin/netmon backfill`, any older gap). Idempotent: a filled gap is no gap.
+
+GAP_S = 180                      # consecutive realm samples further apart = a gap
+UP_IDS = {"39f53479d3a045ac8e11786248231fbf"}            # Started
+DOWN_IDS = {"9d1aaa27d60140bd96365438aad20286",          # Stopped
+            "d9b373ed55a64feb8242e02dbe79a49c",          # Failed with result
+            "7ad2d189f7e94e70a38c781354912448"}          # Deactivated successfully
+OUTAGE_ALERT_S = 900             # a reconstructed outage this long gets an alert row;
+                                 # the daily reboot (~6 min) does not
+
+
+def _boots() -> list[tuple[str, int, int]]:
+    try:
+        rows = json.loads(run(["journalctl", "--list-boots", "-o", "json",
+                               "--no-pager"], timeout=30) or "[]")
+    except ValueError:
+        return []
+    return [(b["boot_id"], b["first_entry"] // 1_000_000, b["last_entry"] // 1_000_000)
+            for b in rows]
+
+
+def _boot_at(boots: list[tuple[str, int, int]], ts: int) -> str | None:
+    """The boot running at `ts`: of those whose span covers it, the one that ended first.
+
+    Spans overlap -- a boot's first journal entry can predate the previous boot's last
+    (measured 2026-12-05: boot 0 "began" six hours before boot -1 ended) -- so "the
+    last one that had started" picks the wrong boot.
+    """
+    covering = [(last, boot_id) for boot_id, first, last in boots if first <= ts <= last]
+    if covering:
+        return min(covering)[1]
+    started = [(first, boot_id) for boot_id, first, _last in boots if first <= ts]
+    return max(started)[1] if started else None
+
+
+def _unit_events(unit: str, since: int, until: int) -> list[tuple[int, str, bool]]:
+    out = run(["journalctl", "--user", "-u", unit, "--since", f"@{since}",
+               "--until", f"@{until}", "-o", "json", "--no-pager",
+               "--output-fields=MESSAGE_ID,_BOOT_ID"], timeout=60)
+    events = []
+    for line in out.splitlines():
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        mid = entry.get("MESSAGE_ID")
+        if mid in UP_IDS or mid in DOWN_IDS:
+            events.append((int(entry["__REALTIME_TIMESTAMP"]) // 1_000_000,
+                           entry.get("_BOOT_ID", ""), mid in UP_IDS))
+    return sorted(events)
+
+
+def _transitions(unit: str, start: int, end: int, active: bool,
+                 boots: list[tuple[str, int, int]]) -> list[tuple[int, bool]]:
+    """(ts, active) changes of `unit` in (start, end), given its state at `start`."""
+    last_entry = {b: last for b, _first, last in boots}
+    changes: list[tuple[int, bool]] = []
+    boot = _boot_at(boots, start)
+
+    def new_boot(to: str | None) -> None:
+        nonlocal boot, active
+        if to != boot:
+            # Whatever the old boot left running died with it.
+            if active:
+                changes.append((last_entry.get(boot, start), False))
+                active = False
+            boot = to
+
+    for ts, event_boot, up in _unit_events(unit, start + 1, end - 1):
+        new_boot(event_boot)
+        if up != active:
+            changes.append((ts, up))
+            active = up
+    new_boot(_boot_at(boots, end))
+    return sorted(changes)
+
+
+def _ensure_source_column(db: sqlite3.Connection) -> None:
+    cols = {row[1] for row in db.execute("PRAGMA table_info(realm)")}
+    if "source" not in cols:
+        db.execute("ALTER TABLE realm ADD COLUMN source TEXT")
+
+
+def backfill(db: sqlite3.Connection, now: int | None = None, dry_run: bool = False) -> int:
+    """Fill every gap in each realm's samples from the journal; returns rows written."""
+    _ensure_source_column(db)
+    now = int(time.time()) if now is None else now
+    known = {r["realm"]: r for r in realms()}
+    boots = _boots()
+    written = 0
+    for realm, in db.execute("SELECT DISTINCT realm FROM realm").fetchall():
+        info = known.get(realm)
+        if info is None:          # a realm that is gone: nothing to ask the journal
+            continue
+        rows = db.execute(
+            "SELECT ts, active, since FROM realm WHERE realm = ? ORDER BY ts",
+            (realm,)).fetchall()
+        # Each gap between samples, plus the one from the last sample to now.
+        bounds = [(a, b) for a, b in zip(rows, rows[1:]) if b[0] - a[0] > GAP_S]
+        if now - rows[-1][0] > GAP_S:
+            bounds.append((rows[-1], (now, None, None)))
+        for (a_ts, a_active, a_since), (b_ts, _, _) in bounds:
+            changes = _transitions(info["unit"], a_ts, b_ts, bool(a_active), boots)
+            state, since, i = bool(a_active), a_since, 0
+            fill = []
+            for ts in range(a_ts + 60, b_ts - 30, 60):
+                while i < len(changes) and changes[i][0] <= ts:
+                    state = changes[i][1]
+                    since = changes[i][0] if state else None
+                    i += 1
+                fill.append((ts, realm, info["role"], info["label"], int(info["enabled"]),
+                             int(state), since if state else None, None, None, 0, "journal"))
+            log(f"backfill {realm}: {time.strftime('%m-%d %H:%M', time.localtime(a_ts))} -> "
+                f"{time.strftime('%m-%d %H:%M', time.localtime(b_ts))}: {len(fill)} rows, "
+                f"{sum(1 for r in fill if not r[5])} down")
+            outages = _outages(fill)
+            if dry_run:
+                for s, e in outages:
+                    log(f"  outage {time.strftime('%m-%d %H:%M', time.localtime(s))} -> "
+                        f"{time.strftime('%m-%d %H:%M', time.localtime(e))}")
+                continue
+            db.execute("BEGIN")
+            db.executemany("INSERT INTO realm(ts, realm, role, label, enabled, active, since,"
+                           " tick_min, tick_med, tick_n, source) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                           fill)
+            if info["enabled"] and info["role"] in ("live", "archive"):
+                for s, e in outages:
+                    db.execute("INSERT INTO alerts(key, started, cleared, message) "
+                               "VALUES (?,?,?,?)",
+                               (f"realm-down:{realm}", s, e,
+                                f"{info['label']} server was down (from the systemd journal; "
+                                "the health monitor was not running)"))
+            db.execute("COMMIT")
+            written += len(fill)
+    return written
+
+
+def _outages(fill: list[tuple]) -> list[tuple[int, int]]:
+    """Runs of down rows at least OUTAGE_ALERT_S long: (first down, first up again)."""
+    runs, start = [], None
+    for row in fill:
+        if not row[5] and start is None:
+            start = row[0]
+        elif row[5] and start is not None:
+            if row[0] - start >= OUTAGE_ALERT_S:
+                runs.append((start, row[0]))
+            start = None
+    if start is not None and fill[-1][0] + 60 - start >= OUTAGE_ALERT_S:
+        runs.append((start, fill[-1][0] + 60))
+    return runs
+
+
 # -------------------------------------------------------------------- loop --
 
 def open_db() -> sqlite3.Connection:
@@ -433,6 +601,10 @@ def loop() -> int:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
     log(f"started; db={DB_PATH} interval={INTERVAL}s")
+    try:
+        backfill(db)
+    except Exception as exc:  # noqa: BLE001 -- a failed backfill must not stop sampling
+        log(f"warn: backfill failed: {exc!r}")
     while not stop["now"]:
         t0 = time.monotonic()
         try:
@@ -479,10 +651,16 @@ def status() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", nargs="?", default="run", choices=("run", "status"))
+    ap.add_argument("command", nargs="?", default="run", choices=("run", "status", "backfill"))
     ap.add_argument("--once", action="store_true",
                     help="run one cycle, print it, write nothing")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="backfill: report the gaps and outages, write nothing")
     args = ap.parse_args()
+    if args.command == "backfill":
+        n = backfill(open_db(), dry_run=args.dry_run)
+        log(f"backfill: {n} rows written")
+        return 0
     if args.once:
         print(json.dumps(Monitor(None).once(), indent=2, default=str))
         return 0

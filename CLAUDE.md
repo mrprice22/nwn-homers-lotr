@@ -494,7 +494,12 @@ GameTickRate (tail-read of the ~2 GB/day perf file, never a scan). SQLite at
 `~/.local/state/nwn-netmon/netmon.sqlite3`, 35-day retention. `bin/netmon status`
 prints the last 15 minutes. Alerts (2.4 GHz band, router RTT > 15 ms, internet loss,
 a boot-enabled realm down) go to the journal, a desktop notification and the admin
-view of the page. Built 2026-12-04 after a week of lag that was the server's WiFi
+view of the page. **Uptime is the share of per-minute realm samples that were up, so a gap
+in the samples would be invisible** (2026-12-05: the SSD missed the boot, netmon's unit
+could not load, and an 8-hour outage of both seasons read as 100%). Every start therefore
+backfills any gap from the systemd journal of each server unit (`source='journal'` rows,
+plus a cleared `realm-down` alert for an outage of 15 min or more); `bin/netmon backfill
+--dry-run` previews it. Built 2026-12-04 after a week of lag that was the server's WiFi
 left on 2.4 GHz.
 
 `bin/roadmap_status.py` serves `/status` + `/api/status` from the roadmap editor,
