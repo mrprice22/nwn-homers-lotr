@@ -148,7 +148,24 @@ def check_tlk(problems, gen):
                 f"is {got!r}, generator says {want!r} — stale build, re-run "
                 "bin/build-lotr-tlk --apply"
             )
-    extra = sorted(i for i in ours if i >= start + len(expected))
+    # 3. Fixed blocks (bin/build-lotr-tlk fixed_blocks()): pinned at an
+    # absolute index so a feat change can never move them.
+    fixed = gen.fixed_entries() if hasattr(gen, "fixed_entries") else {}
+    if fixed and start + len(expected) > min(fixed):
+        problems.append(
+            f"the owned block ({start}..{start + len(expected) - 1}) has grown "
+            f"into the fixed block at {min(fixed)} — a fixed block's strrefs are "
+            "baked into 2DAs and must never move")
+    for idx, want in sorted(fixed.items()):
+        got = ours.get(idx)
+        if got != want:
+            problems.append(
+                f"lotr.tlk fixed index {idx} (strref {idx + gen.CUSTOM_TLK_OFFSET}) "
+                f"is {got!r}, generator says {want!r} — stale build, re-run "
+                "bin/build-lotr-tlk --apply")
+            break
+    extra = sorted(i for i in ours
+                   if i >= start + len(expected) and i not in fixed)
     if extra:
         problems.append(
             f"lotr.tlk has {len(extra)} entr{'y' if len(extra) == 1 else 'ies'} "
@@ -157,6 +174,23 @@ def check_tlk(problems, gen):
             "or a feat in bin/gen-legendary-feats.py. Both lists are "
             "append-only: removing an entry moves every strref after it."
         )
+
+
+def check_iprp_immuncost(problems):
+    """hak_2da/iprp_immuncost.2da points rows 51-150 at the fixed TLK block;
+    it must be exactly what bin/gen-iprp-immuncost.py writes, and it must be
+    packed into lotr_rules.hak (lotr_iprp.hak's stock 8-row copy wins
+    otherwise, and every rolled immunity affix is dropped again)."""
+    gen = REPO / "bin" / "gen-iprp-immuncost.py"
+    out = REPO / "hak_2da" / "iprp_immuncost.2da"
+    spec = importlib.util.spec_from_file_location("gen_iprp_immuncost", gen)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    if not out.exists() or out.read_text(encoding="latin-1") != mod.render():
+        problems.append(f"{out.relative_to(REPO)} is stale — run python3 bin/gen-iprp-immuncost.py")
+    if "iprp_immuncost.2da" not in (REPO / "bin" / "build-lotr-rules-hak").read_text():
+        problems.append("bin/build-lotr-rules-hak no longer packs iprp_immuncost.2da — "
+                        "lotr_iprp.hak's stock copy would win and drop every rolled immunity")
 
 
 def main():
@@ -172,6 +206,7 @@ def main():
                 "an exact copy of cep.tlk and this gate would prove nothing")
         check_tlk(problems, gen)
     check_module_ifo(problems)
+    check_iprp_immuncost(problems)
 
     if problems:
         print("FAIL: custom TLK (lotr.tlk) has drifted\n", file=sys.stderr)

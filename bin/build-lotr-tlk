@@ -125,6 +125,49 @@ STOCK_OVERRIDE_STRINGS = [
 
 FEAT_GENERATOR = REPO / "bin" / "gen-legendary-feats.py"
 
+# --------------------------------------------------------------------------
+# FIXED BLOCKS — strings pinned at an absolute index, outside the owned block
+# --------------------------------------------------------------------------
+#
+# The owned block above is positional: adding a legendary feat moves every
+# string after the feat strings (that is why STOCK_OVERRIDE_STRINGS needs the
+# synchronised rebuild described there). A fixed block never moves. Use one
+# for strings that a 2DA outside the feat pipeline points at, so a feat change
+# can never repoint them. The TLK is sparse (cep.tlk itself is: 0, then
+# 30000..41100), so the gap between the owned block and a fixed block costs
+# nothing. build_entries() refuses to build if the owned block grows into one.
+#
+# iprp_immuncost.2da rows 51..150 (1%..100% damage immunity), the 1%-step rows
+# the rolled-loot elemental-immunity affixes use. CEP 2.71 ships those rows
+# with Name strrefs into a newer cep.tlk that neither our clients nor lotr.tlk
+# carry, which is why lotr_iprp.hak used to shadow the whole table with the
+# stock 8 rows -- and that shadowing is what silently dropped every immunity
+# affix (roadmap: lo-imm-affix-dropped). bin/gen-iprp-immuncost.py writes the
+# table from iprp_immun_strref(). Text matches stock rows 1-7 (strref 1015..).
+IPRP_IMMUN_START = 45000          # index of "1% Immunity Bonus"
+IPRP_IMMUN_STRINGS = ["%d%% Immunity Bonus" % pct for pct in range(1, 101)]
+
+
+def fixed_blocks():
+    """{start_index: [strings]} — every block pinned at an absolute index."""
+    return {IPRP_IMMUN_START: list(IPRP_IMMUN_STRINGS)}
+
+
+def fixed_entries():
+    """{index: text} for every fixed block."""
+    out = {}
+    for start, strings in fixed_blocks().items():
+        for pos, text in enumerate(strings):
+            out[start + pos] = text
+    return out
+
+
+def iprp_immun_strref(pct):
+    """The strref of "<pct>% Immunity Bonus" (pct 1..100)."""
+    if not 1 <= pct <= 100:
+        raise ValueError(pct)
+    return CUSTOM_TLK_OFFSET + IPRP_IMMUN_START + pct - 1
+
 
 def owned_strings():
     """OWNED_STRINGS plus the legendary feat names and descriptions.
@@ -235,8 +278,18 @@ def build_entries(tool):
             f"error: {BASE_TLK} has populated entries at or above {BLOCK_START}: "
             f"{sorted(collisions)[:5]} — our block would overwrite them."
         )
-    for pos, text in enumerate(owned_strings()):
+    owned = owned_strings()
+    owned_end = BLOCK_START + len(owned)          # first index past the block
+    fixed_start = min(fixed_blocks())
+    if owned_end > fixed_start:
+        raise SystemExit(
+            f"error: the owned block (indices {BLOCK_START}..{owned_end - 1}) has "
+            f"grown into the fixed block at {fixed_start}. Do NOT move a fixed "
+            "block (its strrefs are baked into 2DAs); move the owned block's "
+            "growth instead, or raise this with the admin.")
+    for pos, text in enumerate(owned):
         entries[BLOCK_START + pos] = text
+    entries.update(fixed_entries())
     return language, entries
 
 
@@ -273,6 +326,9 @@ def main():
         idx = BLOCK_START + pos
         preview = text if len(text) <= 60 else text[:57] + "..."
         print(f"        {idx}  strref {idx + CUSTOM_TLK_OFFSET}  {preview}")
+    for start, block in sorted(fixed_blocks().items()):
+        print(f"[tlk] fixed: {len(block)} string(s) at index {start}..{start + len(block) - 1} "
+              f"(strref {start + CUSTOM_TLK_OFFSET}+): {block[0]!r} .. {block[-1]!r}")
 
     if not args.apply:
         print()
@@ -298,6 +354,11 @@ def main():
             tmp.unlink(missing_ok=True)
             print(f"error: owned entry {BLOCK_START + pos} did not round-trip",
                   file=sys.stderr)
+            return 1
+    for idx, text in fixed_entries().items():
+        if got.get(idx) != text:
+            tmp.unlink(missing_ok=True)
+            print(f"error: fixed entry {idx} did not round-trip", file=sys.stderr)
             return 1
 
     unchanged = OUT_TLK.exists() and OUT_TLK.read_bytes() == tmp.read_bytes()

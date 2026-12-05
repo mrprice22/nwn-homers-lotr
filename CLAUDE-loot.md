@@ -49,8 +49,9 @@ tables) or the gate fails. Then build with
 compile does not reliably rebuild the scripts that include it (CLAUDE.md, "Editing a .nss
 include").
 
-- `--refresh-costs` re-reads the 2DAs (stock + the module's CEP haks + `hak_2da/`, via
-  `nwn_resman_cat`). Re-run it after a `hak_2da/` cost-table change.
+- `--refresh-costs` re-reads the 2DAs (stock + the module's hak list, via `nwn_resman_cat`,
+  with a `hak_2da/` file winning **only when `bin/build-lotr-rules-hak` packs it** — most of
+  `hak_2da/` is reference copies the server never loads). Re-run it after a cost-table change.
 - `--harvest-donors` refills `bases.json` appearances from the module's own `.uti` files.
 
 ## The rules the gate enforces
@@ -117,6 +118,23 @@ and the split was checked byte-identical against a seeded `roll()` before and af
   with whether the vault and donor exist and every type-20 `sub:cost` the donor actually holds.
   That tells a missing donor apart from an engine that rewrote or dropped its rows on load. Read
   that line before choosing the next fix (NWNX ItemProperty, or remap the ladder to stock rows 1-7).
+
+  **Root cause found 2026-12-04: the server never had rows 51-150.** The line read
+  `donor ok, 0 properties` on every S3 run: the donor *item* existed but the engine had dropped
+  all 60 of its properties on creation. The engine validates a cost row against the
+  `iprp_immuncost.2da` it actually loaded, and that was **`lotr_iprp.hak`'s stock 8-row copy**
+  (hak list position 2, added 2026-05-31 to fix blank CEP labels), which shadows CEP 2.71's
+  150-row table. `hak_2da/iprp_immuncost.2da` held the CEP copy, and `--refresh-costs` trusted
+  every `hak_2da/` file as authoritative, so the generator, the gate and the sim all saw rows
+  that the server did not have. The fix: `bin/gen-iprp-immuncost.py` writes a 151-row table
+  (stock rows 1-7 untouched; rows 51-150 labelled from a **fixed** `lotr.tlk` block,
+  `build-lotr-tlk` `IPRP_IMMUN_START`), packed into **`lotr_rules.hak`**, which outranks
+  `lotr_iprp.hak`. `--refresh-costs` now trusts a `hak_2da/` file **only if
+  `bin/build-lotr-rules-hak` packs it** (`RULES_2DA`); every other table resolves through the
+  real hak stack, so a row the server lacks now fails the gate's "cost row not in its 2DA"
+  rule. The donor stays (harmless, and its properties now survive). **A client or server
+  holding the old `lotr_rules.hak` still drops these affixes**: the fix needs the hak + TLK
+  published (`bin/publish-and-arm --tlk`) on every realm that rolls loot.
 - **Stamps** (`.bic`-persistent, they survive the party roll's `CopyItem(..., TRUE)`):
   `LOOT_VER`, `LOOT_LVL`, `LOOT_RARITY`, `LOOT_PROFILE`, `LOOT_AFX_N`,
   `LOOT_AFX_<i>` = `ForgePropSig` of each random property, and `LOOT_NAMED` for

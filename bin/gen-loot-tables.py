@@ -39,6 +39,7 @@ import json
 import os
 import shutil
 import subprocess
+import re
 import sys
 from pathlib import Path
 
@@ -76,11 +77,27 @@ def _tool(name):
     sys.exit("%s not found (neverwinter.nim tools)" % name)
 
 
+def _rules_hak_2das():
+    """The 2DAs bin/build-lotr-rules-hak packs (its RULES_2DA array), lowercased."""
+    src = (ROOT / "bin" / "build-lotr-rules-hak").read_text()
+    m = re.search(r"^RULES_2DA=\((.*?)\)", src, re.S | re.M)
+    if not m:
+        sys.exit("could not read RULES_2DA from bin/build-lotr-rules-hak")
+    return {w.lower() for w in m.group(1).split() if w.endswith(".2da")}
+
+
 def _resman_reader():
     """Return read(name) -> 2DA text with the module's hak stack applied.
 
-    hak_2da/ (the source of lotr_rules/lotr_iprp) wins over everything, the
-    module's hak list wins over stock in NWN order (first hak = highest)."""
+    A hak_2da/ file wins only when bin/build-lotr-rules-hak packs it into
+    lotr_rules.hak (first in the hak list, so it outranks everything). Most of
+    hak_2da/ is reference copies of CEP tables that the server never loads from
+    there; treating those as authoritative is how iprp_immuncost's 150 rows were
+    trusted here while the server read lotr_iprp.hak's stock 8 rows and dropped
+    every rolled immunity affix (roadmap: lo-imm-affix-dropped). Everything else
+    resolves through the module's hak list in NWN order (first hak = highest),
+    over stock."""
+    packed = _rules_hak_2das()
     home = _server_env().get("NWN_HOME_DIR", "").replace("$HOME", os.path.expanduser("~"))
     ifo = json.loads((lm.UNPACKED / "module.ifo.json").read_text())
     haks = [h["Mod_Hak"]["value"] for h in ifo["Mod_HakList"]["value"]]
@@ -90,7 +107,7 @@ def _resman_reader():
 
     def read(name):
         local = ROOT / "hak_2da" / (name.lower() + ".2da")
-        if local.exists():
+        if local.name in packed and local.exists():
             return local.read_text(encoding="latin-1")
         r = subprocess.run([tool, "--quiet", "--erfs", ",".join(erfs), name.lower() + ".2da"],
                            capture_output=True, text=True, encoding="latin-1")
