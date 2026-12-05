@@ -146,7 +146,10 @@ epics:
     title: "Season 3 launch: go live, keep Season 2 open, season stats on the wiki"
     group: progression
     notes: "<div>Season 3 goes live on the apex while Season 2 stays open as a running archive. The wiki gains season-over-season trends, a season switcher on every page, a richer Hall of Fame with Season 2's standings frozen at launch, and Season 3 starts recording new stats from day one for end-of-season awards.</div>"
-
+  - id: season-chronicle
+    title: "The Season Chronicle"
+    group: progression
+    notes: "<div>The world starts to remember you. Everything you already do — bosses slain, server firsts, the side you fight for, the places you explore — is written into a living chronicle of the season. Once a day the realm takes a step forward in response: powers rise and fall, rumours spread, and the people of Middle-earth start to notice who you are. Read it on the Chronicle board in the Well of Eru or in your own Deeds sheet. Later, choosing a subrace (Hobbits first) will put your character into a FATE Core story mode with its own interface and Fate Points.</div>"
 
 # -----------------------------------------------------------------------------
 # How merit is earned and spent (Merit Redemption Shop + Player Housing price
@@ -2573,7 +2576,8 @@ ideas:
     type: Enhancement
     player: "HomelessSon (Server Admin)"
     date: "2026-08-05"
-    notes: "<div> sha_subr_methds.nss: Shayan's Subrace Engine is already present in the source code, but is not documented or exposed to the players</div><div><br></div><div>Is this system already wired up fully and ready to use?</div><div>need a subraces journal entry and info in docs.manual/cusotmizations</div><div><br></div><div><b>2026-08-05:</b> we audited the dormant subrace system that has been riding along in the module's code, and it is not connected to anything -- no character can take a subrace today, and nothing would happen if one tried. Whether Middle-earth subraces (Dunedain, Wood-elf, Dwarf of Erebor and the like) become a real feature, and what each one grants, is now a design decision on the table.</div>"
+    epic: season-chronicle
+    notes: "<div><b>2026-12-05, re-scoped under the Season Chronicle:</b> a subrace is now the switch that turns on FATE mode (fate-mode-core), with Hobbit first. That changes the recommendation on the six questions below. Revive only the engine's registration, hide and unique-item plumbing; build a small hand-made Middle-earth roster (never the 28 Forgotten Realms subraces); keep every subrace free and ECL 0; choose the subrace in a one-time NUI chooser at first login instead of the Subrace text box; allow changes only through the rest-menu Admin Options.</div><div><br></div><div> sha_subr_methds.nss: Shayan's Subrace Engine is already present in the source code, but is not documented or exposed to the players</div><div><br></div><div>Is this system already wired up fully and ready to use?</div><div>need a subraces journal entry and info in docs.manual/cusotmizations</div><div><br></div><div><b>2026-08-05:</b> we audited the dormant subrace system that has been riding along in the module's code, and it is not connected to anything -- no character can take a subrace today, and nothing would happen if one tried. Whether Middle-earth subraces (Dunedain, Wood-elf, Dwarf of Erebor and the like) become a real feature, and what each one grants, is now a design decision on the table.</div>"
     impl_notes: "sha_leto_inc.nss was collateral damage from the HGLL purge (d212c3c2b08). That commit de-referenced every hgll_* consumer, but sha_leto_inc had a second consumer nobody checked: sha_subr_methds.nss:44, Shayan's Subrace Engine. That 227\n  KB file is included by default.nss, nw_o0_respawn.nss, nw_s2_turndead.nss, several spell overrides and the _dm_subrace_* wands — hence 56 errors from one missing file. Every repack since was incremental, so nasher reused cached .ncs and\n  packed a module whose sources no longer compiled.\n\n  Fix: restored the file verbatim. It was already an NWNX:EE no-op shim — LetoScript() returns \"\" and the LETO_* helpers only build strings to hand to it — so nothing about runtime behaviour changes; the subrace engine's Leto path has\n  been inert since the EE port regardless. I added a header recording that it's a shim, that it now belongs to the subrace engine alone, why it came back rather than being excised<div><br></div><div><b>Wiring audit 2026-08-05 (no code changes, no commit):</b> Shayan's Subrace Engine v2.5 is present but inert. <b>Root cause:</b> sha_on_modload.nss registers every subrace as module local vars (oStorer = GetModule(), sha_subr_methds.nss:49) and is executed by nothing -- Mod_OnModLoad is onmoduleload, which has no sha_* include or ExecuteScript. CheckIfPCMeetsAnySubraceCriteria therefore always falls through to SetSubRace(oPC, empty) at sha_subr_methds.nss:2133, so every subrace string is rejected 100% of the time. <b>Six of seven hooks unwired:</b> Mod_OnClientEntr=mod_cliententer, Mod_OnClientLeav=mod_clientexit, Mod_OnPlrLvlUp=mod_level, Mod_OnSpawnBtnDn=mod_respawn (so nw_o0_respawn.nss:97's call is dead), Mod_OnPlrEqItm is empty (so x2_mod_def_equ.nss:19 never fires), Mod_OnActvtItem=dmfi_activate (does not call x2_mod_def_act.nss:21). Only default.nss -&gt; SubraceHeartbeat runs, and it early-returns at sha_subr_methds.nss:5104 without SUBRACE_INFO_LOADED_ON_PC -- a permanently idle per-PC-per-round call. <b>Selection surface</b> is the character-creation Subrace text field (GetSubRace) only; dm_subrace_wand has zero acquisition sources, dmsubracehelper.utc is unplaced with an empty Conversation field, _subrace_book is unobtainable. <b>Leto path:</b> ENABLE_LETO=TRUE (sha_subr_consts.nss:26) routes to sha_leto_sraces1/2, whose stat/feat/skill/wing grants all go through LetoScript() in sha_leto_inc.nss:39, which returns empty under EE -- so only hide and unique-item grants could ever work. The ENABLE_LETO=FALSE branch calls sha_subraces1/sha_subraces2, which do not exist in unpacked/ (silent ExecuteScript failure). <b>Latent bugs:</b> sha_leto_sraces2.nss:532 references hide sha_pc_vamp001 but the blueprint is sha_pcl_vamp001; sha_leto_sraces1.nss:659 passes svirfneblin's ECL into the underground-damage arg slot; sha_subrace_dgno.uti is orphaned; sha_xpsystem.nss (the ECL XP penalty, 684 lines) is included by nothing so ECL is never charged; sha_subr_consts.nss still holds NWNX2-era NWNPATH / LETO_PORTAL_IP_ADDRESS and MAXIMUM_PLAYER_LEVEL=40 (this module goes past 40). Both core sha_subr_*.nss files contain non-ASCII colour-code bytes and are exempt from check_ascii_nss -- edit with care. <b>Roster:</b> 28 subraces defined across sha_leto_sraces1/2, all Forgotten Realms (illithid, pixie, genasi, tiefling, drow, lich, vampire...); only elf-wood and elf-wild are even loosely LOTR-compatible. <b>Bottom line:</b> turning this on is a feature build with a roster/balance decision at the front, not a documentation task -- hence the design questions below.</div>"
     impl_notes_h: 162
     design_questions:
@@ -3305,8 +3309,23 @@ ideas:
     type: Enhancement
     player: Magyk
     date: "2026-06-24"
+    epic: season-chronicle
+    depends_on: [fate-mode-core, fate-mode-nui]
     discord: {'thread_id': '1549087319263416380', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549087319263416380'}
-    notes: "Add hobbit as a playable subrace"
+    notes: "<div>Add hobbit as a playable subrace</div><div><br></div><div><b>2026-12-05:</b> re-scoped as the first FATE-mode race. Choosing Hobbit puts the character into the FATE Core story mode of the Season Chronicle: a FATE sheet (high concept, trouble, aspects), Fate Points awarded by the daily Game Master, and the FATE sheet interface.</div>"
+    design_questions:
+      - question: "Is FATE mode mandatory for every Hobbit character? Proposed: yes. Taking the subrace is the opt-in, and characters without a subrace never see Fate Points."
+        status: open
+        answer: null
+      - question: "How is Hobbit chosen? Proposed: a typo-proof NUI chooser offered once, at a new character's first login in the Well of Eru, instead of typing into the Subrace box at character creation. The choice is then locked, and only an admin can change it (rest-menu Admin Options)."
+        status: open
+        answer: null
+      - question: "What does a Hobbit get, in NWN and in FATE terms? Proposed: a creature hide (+2 DEX, +2 Hide/Move Silently, small size kept from Halfling) and a starting FATE high concept/trouble picked from a short Shire template list (e.g. 'Respectable Baggins with a Tookish streak' / 'Can't Resist a Second Breakfast'). The local model can propose more aspects from the character's deeds for you to approve."
+        status: open
+        answer: null
+      - question: "Player-facing name: should 'Fate Points' be renamed so they are not confused with the existing Shard of Fate loot token? Proposed: keep 'Fate Points' (the FATE Core term) and rename nothing; the Shard is an item, not a currency, and the FATE sheet explains the difference."
+        status: open
+        answer: null
   - id: Ithilien-Transitions
     title: "At least one of the Norther Forest of Ithilien transitions seems off"
     group: quests-areas
@@ -12643,3 +12662,154 @@ ideas:
       - author: "Sync Bot"
         date: "2026-12-04"
         text: "Discord — -Methonash- in Rarity tiers sometimes doesn't show values on Spell Resistance for example. (https://discord.com/channels/514343293761486848/1578565580728827984):\n\nThis particular glove gives me 34 spell resistance, but it doesn't show the number when examined.\n\nImages:\n- https://img.homerslotr.com/discord/9a/9a232179e3fda86b49b082698adedd3f.webp"
+  - id: chronicle-fate-dependency
+    title: "Chronicle: adopt fate_core_llm as the world engine (container, pin, upstream feed + world step)"
+    group: progression
+    epic: season-chronicle
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    notes: "<div>Use the fate-gm package (mrprice22/fate_core_llm) as the chronicle's world store and rules engine. It needs Python 3.12, so it runs in a podman python:3.12-slim container. Contribute the generic pieces upstream (milestones M108-M113: Linux runtime, external event feed, offline world step, agent-GM backend, outbound documents, NPC lines). The module pins a commit in chronicle/fate_gm.pin and vendors the contracts.</div>"
+    design_questions:
+      - question: "Approve the DESIGN.md §15 addendum drafted at fate_core_llm/docs/proposals/external-feeds-and-worldstep.md (feed + world step + agent GM proposes / engine applies, fate points only on characters with a sheet)? It is spec, so it needs your sign-off before any upstream code."
+        status: open
+        answer: null
+
+  - id: chronicle-deed-ingest
+    title: "Chronicle: record every character's deeds from the data the server already keeps"
+    group: progression
+    epic: season-chronicle
+    status: soon
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-fate-dependency]
+    notes: "<div>A nightly host job reads the season's existing databases read-only (boss kills, level-ups, exploration, server firsts, deaths, faction standing, daily/weekly quests, play sessions) and records them as deeds in the chronicle. No new gameplay and nothing written into the game's databases; admin characters are excluded.</div>"
+    design_questions:
+      - question: "May the ingest read Season 3's LIVE databases (read-only, no module change, nothing promoted) so real deeds are recorded from now on, with a prologue backfill from the season's start (2026-11-29)? Proposed: yes. Dev has almost no play data, so without this the chronicle has nothing real to say until a promotion."
+        status: open
+        answer: null
+
+  - id: chronicle-influence-model
+    title: "Chronicle: influence — which powers your deeds help or anger"
+    group: progression
+    epic: season-chronicle
+    status: soon
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-deed-ingest]
+    notes: "<div>Each character builds renown and hostility with the powers of Middle-earth (Rohan, Gondor, the Elves, Erebor, Bree-land, the Shire, Mordor, Isengard, Angmar, Dol Guldur, the Corsairs) according to which bosses and factions they support or attack. The realm keeps a running pressure for each power. All of it is computed by code from chronicle/powers.yaml, never by an AI.</div>"
+    design_questions:
+      - question: "Approve the boss-to-power table in chronicle/powers.yaml (prefilled by area from the 78-boss respawn registry), and the starting numbers: +renown with a boss's enemies, +hostility with its own power, weighted by the boss's CR band; realm pressure decays 10%/day. Edit any row you disagree with."
+        status: open
+        answer: null
+
+  - id: chronicle-daily-gm-step
+    title: "Chronicle: a daily AI Game Master moves the world forward one day"
+    group: progression
+    epic: season-chronicle
+    status: soon
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-influence-model]
+    notes: "<div>Once a day a Claude-powered Game Master reads the day's deeds and writes the realm's next step: events, shifts in each power's strength, and how particular NPCs now feel about particular heroes. Every claim must cite real deeds. Code checks its proposal before anything becomes canon; if the proposal fails, the day still passes quietly. Per-player text (NPC lines, sheet blurbs) is written by the local model, never by Claude.</div>"
+
+  - id: chronicle-board-and-sheet
+    title: "Chronicle: the Chronicle board (Well of Eru) and your personal Deeds sheet"
+    group: progression
+    epic: season-chronicle
+    status: soon
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-daily-gm-step]
+    notes: "<div>A new board in the Well of Eru opens the Chronicle window. <b>The Realm</b> tab shows the last two weeks of events. <b>My Deeds</b> shows your recorded deeds, your standing with each power, and which teleports are open or closed to you and why. The sheet also opens from the rest menu.</div>"
+
+  - id: chronicle-recurring-npcs
+    title: "Chronicle: NPCs who remember you (Bill Ferny of Bree first)"
+    group: progression
+    epic: season-chronicle
+    status: later
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-daily-gm-step]
+    notes: "<div>Recurring NPCs greet or taunt you according to what they could plausibly know about your deeds: what happened in their town, plus your public renown. Bill Ferny in Bree is the proof of concept. Lines are written overnight by the local AI for characters active in the last week, so there is no waiting in game, and NPCs without a line behave exactly as before.</div>"
+
+  - id: chronicle-faction-teleports
+    title: "Chronicle: teleports that open or close with your deeds"
+    group: travel
+    epic: season-chronicle
+    status: later
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-influence-model]
+    notes: "<div>A brand-new character sees exactly the Season 2 teleport list at the Well of Eru. As your influence grows, new destinations from a larger pool open, and places whose power you have angered can close to you. The Deeds sheet shows why.</div>"
+    design_questions:
+      - question: "Which new destinations go into the pool, and on which side (Good/Evil teleporter)? A candidate list will be generated from areas with a safe arrival point; you pick."
+        status: open
+        answer: null
+      - question: "Can a baseline (Season 2) destination ever close? Proposed: yes, but only when hostility with the power holding it passes a high threshold, and it reopens as hostility decays. Bree, Tharbad and Lake Town (on both lists) never close."
+        status: open
+        answer: null
+
+  - id: chronicle-backlog-review
+    title: "Chronicle: review every backlog story for how it plays with the chronicle and FATE mode"
+    group: wiki-tools
+    epic: season-chronicle
+    status: soon
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    notes: "<div>A first pass by the local model classifies all ~359 backlog stories (none / emits a deed / consumes influence / overlaps teleports / FATE-mode variant / conflict); then Claude reviews every hit plus the known high-impact set (faction quest system, PvP standing, rally calls, achievements, long-term currency, eagle courier, Dead Marshes lantern, seasons wipe and heirlooms, quest-completion log, hobbit quests). Affected stories get depends_on links or a design question. No statuses are changed.</div>"
+
+  - id: fate-mode-core
+    title: "FATE mode: a FATE Core character sheet and Fate Points for subrace characters"
+    group: combat-classes
+    epic: season-chronicle
+    status: planned
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-daily-gm-step]
+    notes: "<div>Characters who take a subrace enter FATE mode: a FATE Core sheet (high concept, trouble, aspects) drawn from their deeds, and Fate Points awarded by the daily Game Master. Characters without a subrace never use Fate Points.</div>"
+    design_questions:
+      - question: "What does spending a Fate Point DO inside NWN (e.g. re-roll a failed save or skill check, a +2 to one roll, declaring a story detail the Game Master honours next day)? And what is a compel (the daily GM offers a complication tied to your trouble; accept = +1 FP)? Proposals to follow; nothing is built until you choose."
+        status: open
+        answer: null
+
+  - id: fate-mode-nui
+    title: "FATE mode: the FATE sheet interface"
+    group: combat-classes
+    epic: season-chronicle
+    status: planned
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [fate-mode-core, chronicle-board-and-sheet]
+    notes: "<div>A new NUI window for FATE-mode characters: sheet, aspects, Fate Points, invokes and pending compels. It extends the Chronicle window.</div>"
+
+  - id: chronicle-book-of-chaos-pages
+    title: "Chronicle: each day of the season becomes a new page in a Book of Chaos"
+    group: progression
+    epic: season-chronicle
+    status: later
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-05"
+    depends_on: [chronicle-daily-gm-step]
+    notes: "<div>The season's chronicle is published as a readable book: every daily world step adds one page — the day's events, the powers that rose or fell, and the deeds that caused them. Read the season from its first day, or jump to any day.</div>"
+    impl_notes: "<div>Book of Chaos v0.3 already hosts fate works: a <i>work</i> is a timeline of nodes, and each node carries typed JSON <code>node_documents</code> (schema ids such as fate.sheet.v1), with schemas and view manifests registered as data by the integration's worker. Plan: one BoC work per season (kind fate, visibility public), one timeline node per stepped day, carrying the day's fate.chronicle.v1 document (upstream M112). Needs fate_core_llm to add fate.chronicle.v1 + a view manifest to its docs/contracts/boc/ contract (a version bump, so BoC re-vendors) and its worker to post a node after each successful day step. BoC itself changes nothing: its agnostic guard forbids naming fate in server/, client/ or scripts/. Quiet days still get a page; a re-run of a stepped day must not post a second node (idempotent on campaign+day).</div>"
+    design_questions:
+      - question: "What goes on a page? Proposed: realm-level events and power pressures, naming a character only when the Game Master's public event cites their deed (the same rule as the in-game board), never private deeds or standing."
+        status: open
+        answer: null
+      - question: "Public to everyone, or only to players with a homerslotr account on Book of Chaos? Proposed: public, read-only, forking off (a season's chronicle is canon, not a branching game)."
+        status: open
+        answer: null
