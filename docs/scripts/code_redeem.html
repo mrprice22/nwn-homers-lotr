@@ -86,19 +86,20 @@
 // Module OnPlayerChat handler. Players type &quot;Code:&lt;name&gt;&quot; to redeem a code.
 // One redemption per CD key per code. Codes can have an expiration date.
 //
-// To add a new code:
-//   1. Add a case to GetCodeExpiration() with its YYYY-MM-DD expiration.
-//   2. Add a matching case to ApplyCodeBenefit() that grants the reward.
+// The code table (names, expiry dates, what each gives) lives in codes_inc.nss,
+// which the New Player&#x27;s Guide reads too. To add a new code:
+//   1. Add a case to Codes_Def() in codes_inc.nss (and bump CODES_COUNT).
+//   2. Add a matching case to ApplyCodeBenefit() below that grants the reward.
 // Codes are matched case-insensitively.
 //
 // A code can also be refused for a particular player before it is spent: see
-// GetCodeRefusal() (NewToMiddleEarth is for accounts first seen
+// Codes_Refusal() in codes_inc.nss (NewToMiddleEarth is for accounts first seen
 // on or after 2026-11-22: see bin/seed-code-veterans.py).
 
 #include &quot;chisel_inc&quot;
 #include &quot;loot_inc&quot;
+#include &quot;codes_inc&quot;
 
-const string CODE_DB     = &quot;coderedeem&quot;;
 const string CODE_PREFIX = &quot;code:&quot;;
 
 // Cumulative XP for character level 60, i.e. the last real row of the
@@ -107,32 +108,6 @@ const string CODE_PREFIX = &quot;code:&quot;;
 // deliberately NOT taken from the retired HGLL accounting, whose total-to-60
 // was ~17.5M and bears no relation to the published table.
 const int XP_LEVEL_60 = 3581000;
-
-// Returns the expiration date &quot;YYYY-MM-DD&quot; for sCodeLower, or &quot;&quot; if unknown.
-string GetCodeExpiration(string sCodeLower)
-{
-    if (sCodeLower == &quot;freelegendary&quot;) return &quot;2026-07-01&quot;;
-    if (sCodeLower == &quot;defect20260516&quot;) return &quot;2026-05-25&quot;;
-    if (sCodeLower == &quot;first100hours&quot;) return &quot;2026-07-01&quot;;
-    if (sCodeLower == &quot;forgingahead&quot;) return &quot;2026-07-15&quot;;
-    if (sCodeLower == &quot;amuletgift&quot;) return &quot;2099-12-31&quot;;
-    if (sCodeLower == &quot;slottoken&quot;) return &quot;2026-08-06&quot;;
-    if (sCodeLower == &quot;gottahavemoreammo&quot;) return &quot;2026-08-08&quot;;
-
-    // Season 3 launch (go-live 2026-12-01, all expire 30 days later).
-    // Roadmap: s3-launch-promo-codes.
-    if (sCodeLower == &quot;thirdagedawns&quot;) return &quot;2026-12-31&quot;;
-    if (sCodeLower == &quot;forgeanew&quot;) return &quot;2026-12-31&quot;;
-    if (sCodeLower == &quot;secondbreakfast&quot;) return &quot;2026-12-31&quot;;
-    if (sCodeLower == &quot;thirdagefounder&quot;) return &quot;2026-12-31&quot;;
-    if (sCodeLower == &quot;newtomiddleearth&quot;) return &quot;2026-12-31&quot;;
-
-    // Make-good for rolled loot that lost its elemental immunity before the
-    // 2026-12-04 fix (roadmap: lo-imm-affix-dropped): two Shards of Fate, so
-    // the affected item can be reforged. One week only.
-    if (sCodeLower == &quot;fatemended&quot;) return &quot;2026-12-11&quot;;
-    return &quot;&quot;;
-}
 
 // Apply the reward for sCodeLower to oPC. Return TRUE on success.
 int ApplyCodeBenefit(string sCodeLower, object oPC)
@@ -213,67 +188,6 @@ int ApplyCodeBenefit(string sCodeLower, object oPC)
     return FALSE;
 }
 
-void EnsureSchema()
-{
-    sqlquery q = SqlPrepareQueryCampaign(CODE_DB,
-        &quot;CREATE TABLE IF NOT EXISTS redemptions (&quot; +
-        &quot; code TEXT NOT NULL,&quot; +
-        &quot; cdkey TEXT NOT NULL,&quot; +
-        &quot; redeemed_at TEXT NOT NULL DEFAULT (datetime(&#x27;now&#x27;)),&quot; +
-        &quot; PRIMARY KEY (code, cdkey))&quot;);
-    SqlStep(q);
-
-    // Accounts first seen in an earlier season before the seeder&#x27;s cutoff
-    // (2026-11-22, so late-S2 arrivals still count as new): kind &#x27;name&#x27; = lowercased login
-    // name, kind &#x27;cdkey&#x27; = uppercased public CD key. Seeded out of band by
-    // bin/seed-code-veterans.py (re-run it after the go-live DB wipe).
-    q = SqlPrepareQueryCampaign(CODE_DB,
-        &quot;CREATE TABLE IF NOT EXISTS veterans (&quot; +
-        &quot; kind TEXT NOT NULL,&quot; +
-        &quot; value TEXT NOT NULL,&quot; +
-        &quot; PRIMARY KEY (kind, value))&quot;);
-    SqlStep(q);
-}
-
-// Returns &quot;&quot; when oPC may redeem sCodeLower, otherwise the message to show.
-// Checked before the benefit is applied, so a refusal is never recorded.
-string GetCodeRefusal(string sCodeLower, object oPC)
-{
-    if (sCodeLower != &quot;newtomiddleearth&quot;) return &quot;&quot;;
-
-    // Fail closed: an unseeded table must never make everyone look new.
-    sqlquery q = SqlPrepareQueryCampaign(CODE_DB, &quot;SELECT COUNT(*) FROM veterans&quot;);
-    if (!SqlStep(q) || SqlGetInt(q, 0) == 0)
-        return &quot;That code isn&#x27;t available yet.&quot;;
-
-    q = SqlPrepareQueryCampaign(CODE_DB,
-        &quot;SELECT 1 FROM veterans WHERE (kind = &#x27;name&#x27; AND value = @name)&quot; +
-        &quot; OR (kind = &#x27;cdkey&#x27; AND value = @cdkey)&quot;);
-    SqlBindString(q, &quot;@name&quot;, GetStringLowerCase(GetPCPlayerName(oPC)));
-    SqlBindString(q, &quot;@cdkey&quot;, GetStringUpperCase(GetPCPublicCDKey(oPC)));
-    if (SqlStep(q))
-        return &quot;That code is for travellers new to Middle-earth. Welcome back!&quot;;
-    return &quot;&quot;;
-}
-
-int IsCodeExpired(string sExpDate)
-{
-    sqlquery q = SqlPrepareQueryCampaign(CODE_DB,
-        &quot;SELECT date(&#x27;now&#x27;) &gt; @exp&quot;);
-    SqlBindString(q, &quot;@exp&quot;, sExpDate);
-    if (SqlStep(q)) return SqlGetInt(q, 0);
-    return FALSE;
-}
-
-int HasRedeemed(string sCode, string sCDKey)
-{
-    sqlquery q = SqlPrepareQueryCampaign(CODE_DB,
-        &quot;SELECT 1 FROM redemptions WHERE code = @code AND cdkey = @cdkey&quot;);
-    SqlBindString(q, &quot;@code&quot;, sCode);
-    SqlBindString(q, &quot;@cdkey&quot;, sCDKey);
-    return SqlStep(q);
-}
-
 void RecordRedemption(string sCode, string sCDKey)
 {
     sqlquery q = SqlPrepareQueryCampaign(CODE_DB,
@@ -321,16 +235,16 @@ void main()
         GetSubString(sMsg, iPrefixLen, GetStringLength(sMsg) - iPrefixLen)));
     if (sCode == &quot;&quot;) return;
 
-    EnsureSchema();
+    Codes_EnsureSchema();
 
-    string sExp = GetCodeExpiration(sCode);
+    string sExp = Codes_Expiration(sCode);
     if (sExp == &quot;&quot;)
     {
         SendMessageToPC(oPC, &quot;Unknown redemption code.&quot;);
         return;
     }
 
-    if (IsCodeExpired(sExp))
+    if (Codes_IsExpired(sExp))
     {
         SendMessageToPC(oPC, &quot;That code has expired (was valid until &quot; +
                              sExp + &quot;).&quot;);
@@ -338,13 +252,13 @@ void main()
     }
 
     string sCDKey = GetPCPublicCDKey(oPC);
-    if (HasRedeemed(sCode, sCDKey))
+    if (Codes_HasRedeemed(sCode, sCDKey))
     {
         SendMessageToPC(oPC, &quot;You have already redeemed that code.&quot;);
         return;
     }
 
-    string sRefusal = GetCodeRefusal(sCode, oPC);
+    string sRefusal = Codes_Refusal(sCode, oPC);
     if (sRefusal != &quot;&quot;)
     {
         SendMessageToPC(oPC, sRefusal);
