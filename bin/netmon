@@ -448,17 +448,21 @@ def backfill(db: sqlite3.Connection, now: int | None = None, dry_run: bool = Fal
                         f"{time.strftime('%m-%d %H:%M', time.localtime(e))}")
                 continue
             db.execute("BEGIN")
-            db.executemany("INSERT INTO realm(ts, realm, role, label, enabled, active, since,"
-                           " tick_min, tick_med, tick_n, source) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-                           fill)
-            if info["enabled"] and info["role"] in ("live", "archive"):
-                for s, e in outages:
-                    db.execute("INSERT INTO alerts(key, started, cleared, message) "
-                               "VALUES (?,?,?,?)",
-                               (f"realm-down:{realm}", s, e,
-                                f"{info['label']} server was down (from the systemd journal; "
-                                "the health monitor was not running)"))
-            db.execute("COMMIT")
+            try:
+                db.executemany("INSERT INTO realm(ts, realm, role, label, enabled, active, since,"
+                               " tick_min, tick_med, tick_n, source) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                               fill)
+                if info["enabled"] and info["role"] in ("live", "archive"):
+                    for s, e in outages:
+                        db.execute("INSERT INTO alerts(key, started, cleared, message) "
+                                   "VALUES (?,?,?,?)",
+                                   (f"realm-down:{realm}", s, e,
+                                    f"{info['label']} server was down (from the systemd journal; "
+                                    "the health monitor was not running)"))
+                db.execute("COMMIT")
+            except BaseException:
+                db.execute("ROLLBACK")   # never leave the shared connection mid-transaction
+                raise
             written += len(fill)
     return written
 
@@ -538,20 +542,33 @@ class Monitor:
         ts = rows["ts"]
         db = self.db
         db.execute("BEGIN")
-        for target, p in rows["ping"].items():
-            db.execute("INSERT INTO ping VALUES (?,?,?,?,?,?,?)",
-                       (ts, target, p["sent"], p["recv"], p["rtt_min"],
-                        p["rtt_avg"], p["rtt_max"]))
-        w = rows["wifi"]
-        db.execute("INSERT INTO wifi VALUES (?,?,?,?,?,?,?)",
-                   (ts, w.get("iface"), w.get("band"), w.get("freq"),
-                    w.get("signal"), w.get("tx_mbit"), w.get("rx_mbit")))
-        for r in rows.get("realms", []):
-            db.execute("INSERT INTO realm VALUES (?,?,?,?,?,?,?,?,?,?)",
-                       (ts, r["realm"], r["role"], r["label"], int(r["enabled"]),
-                        int(r["active"]), r["since"], r["tick_min"],
-                        r["tick_med"], r["tick_n"]))
-        db.execute("COMMIT")
+        try:
+            for target, p in rows["ping"].items():
+                db.execute("INSERT INTO ping VALUES (?,?,?,?,?,?,?)",
+                           (ts, target, p["sent"], p["recv"], p["rtt_min"],
+                            p["rtt_avg"], p["rtt_max"]))
+            w = rows["wifi"]
+            db.execute("INSERT INTO wifi VALUES (?,?,?,?,?,?,?)",
+                       (ts, w.get("iface"), w.get("band"), w.get("freq"),
+                        w.get("signal"), w.get("tx_mbit"), w.get("rx_mbit")))
+            # Columns named, not positional: the backfill added `source` to this
+            # table (live samples leave it NULL), and a positional insert stopped
+            # matching the column count -- every write failed from 2026-12-05 to
+            # 2026-12-19 and the monitor recorded nothing.
+            for r in rows.get("realms", []):
+                db.execute("INSERT INTO realm (ts, realm, role, label, enabled, active,"
+                           " since, tick_min, tick_med, tick_n)"
+                           " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                           (ts, r["realm"], r["role"], r["label"], int(r["enabled"]),
+                            int(r["active"]), r["since"], r["tick_min"],
+                            r["tick_med"], r["tick_n"]))
+            db.execute("COMMIT")
+        except BaseException:
+            # Never leave the connection inside an open transaction: the next
+            # cycle's BEGIN would fail with "cannot start a transaction within a
+            # transaction", and so would every cycle after it.
+            db.execute("ROLLBACK")
+            raise
 
     def evaluate(self, rows: dict) -> None:
         w = rows["wifi"]
