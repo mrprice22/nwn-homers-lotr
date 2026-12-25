@@ -1368,7 +1368,7 @@ ideas:
   - id: add-custom-helmet-skins
     title: "Add custom helmet skins"
     group: items-gear
-    status: wip
+    status: later
     type: Enhancement
     player: Szescian82
     date: "2026-08-21"
@@ -1971,7 +1971,7 @@ ideas:
   - id: multiple-epic-spell-feats
     title: "Multiple picks of same epic spell feat up to x3 for addtional casts/day"
     group: combat-classes
-    status: wip
+    status: later
     type: Enhancement
     player: "Rajmund (Ray)"
     date: "2026-08-18"
@@ -4870,7 +4870,7 @@ ideas:
   - id: achievements
     title: "Achievement / kill-tracking system: bosses drop trackable items for all-time / weekly / daily kill counts and rewards"
     group: progression
-    status: wip
+    status: later
     type: Enhancement
     player: Tukwut
     date: "2026-05-30"
@@ -4878,7 +4878,7 @@ ideas:
   - id: long-term-currency
     title: "A longer-term reward currency (digital or tokens) redeemable for gold, XP, a special shop, a new forge, or to enhance legendary summons"
     group: progression
-    status: wip
+    status: later
     type: Enhancement
     player: Tukwut
     discord: {'thread_id': '1549090236393324544', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549090236393324544'}
@@ -5124,7 +5124,7 @@ ideas:
   - id: mail-delivery
     title: "Mail-delivery system: pay postage by weight to send items to a specific character; they're notified after login (post office if no player house)"
     group: items-gear
-    status: wip
+    status: later
     type: Enhancement
     player: "HomelessSon (Server Admin)"
     discord: {'thread_id': '1549090280819523725', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549090280819523725'}
@@ -7989,10 +7989,13 @@ ideas:
   - id: per-character-playtime
     title: "Track play time per character, not just per account"
     group: wiki-tools
-    status: wip
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
+    date: "2026-12-25"
+    commit: f6e3cbb2af0
+    docs: none
     notes: "<div>The wiki cannot say how long a <i>character</i> has been played, because nothing records it. The server log names only the account: Shync (UPRWA3VR) Joined as Player 1 and Shync Left as a Player — the character is never mentioned, on join or on leave. No campaign DB tracks it either (every table across all 30 was checked). So today every character an account owns shows that account’s total, which is why a Most Played board ranked one player’s four characters 1-4 with the same number and was removed.</div><div><br></div><div><b>What it needs:</b> a session table written by the module, exactly as combatdummydb already does for dummy trials — insert on Mod_OnClientEntr (uuid, char_name, cdkey, entered_at), update the matching open row on Mod_OnClientLeav. Both are local SQLite writes through SqlPrepareQueryCampaign, so there is no network call and no measurable cost on login.</div><div><br></div><div><b>The one trap:</b> a crash or reboot never fires OnClientLeav, so rows stay open forever and inflate the totals. The log parser already solves the same problem by discarding sessions open across a restart marker (nwn_wiki/render/activity.py); the reader here must do the same, or close open rows on module load.</div><div><br></div><div>Once it exists: per-character hours on the character pages, an honest Most Played board, and hours-per-kill style stats that are currently impossible.</div>"
     impl_notes: "Live on Season 2 since bea2c84bdf5 (2026-08-31 15:47); the earlier 'Built, not yet deployed - needs a repack' note was stale. New unpacked/ptm_db.nss writes campaign DB playtimedb (sessions + ptm_meta); Ptm_Open() on mod_cliententer (after GetObjectUUID, which is what generates the UUID for a first-time character), Ptm_Close() first thing in mod_clientexit so .bic export time is not counted, and Ptm_InitDb() in onmoduleload.\n\nThe metadata table is `ptm_meta`, NOT `meta` as originally shipped: `meta` is one of three tables NWN:EE pre-seeds into every campaign DB and its SQL authorizer denies script statements against them, so tracking_started could never be written and the error surfaced in every player's log on every login. Fixed in ccff197cf55 - see lag-issue-with-playtimedb-reported. tracking_started is now seeded from MIN(entered_at) rather than from the day of the fix, so the caption reports the real tracked window.\n\nAbandoned rows (crash, reboot, kill -9) are left with minutes=NULL rather than guessed, and the wiki sums only completed sessions - an unknown session length stays unknown. The sweep that used to 'close' them was a no-op and has been removed; the rule is enforced by the reader instead. meta.tracking_started is rendered on every page showing the figure, because the season long predates it and the hours would otherwise read as a character's whole history. Wiki side: sources.load_playtime, model char_hours, a per-character Most Played board replacing the account-based one that ranked one player's four characters 1-4 on the same number."
 
@@ -12062,6 +12065,12 @@ ideas:
       - author: "Sync Bot"
         date: "2026-12-03"
         text: "Discord — Cortez in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- https://img.homerslotr.com/discord/d0/d0d9bbfbd878e703d65d056bf50273ef.webp"
+      - author: "Sync Bot"
+        date: "2026-12-21"
+        text: "Discord — Cortez in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- (Captura_de_tela_2026-11-15_181114.png — not rehosted; see the thread, the Discord link expires)"
+      - author: "Sync Bot"
+        date: "2026-12-21"
+        text: "Discord — Cortez in THE RANCID SKINNER GREEN IMORTAL OF KHAMUL (https://discord.com/channels/514343293761486848/1571635932233474279):\n\nHey everyone,\nI just had an epic fight against this boss who has 11 heals. For some reason, after the 9th heal, he suddenly teleported back to his starting position, resetting all his spells—including all 11 heals! Hahahaha. I’m pretty sure this is a bug. I’ve attached some screenshots: in the first one, I’m right there (you can see his portrait on my screen), and in the second, I’m already back at the Well. Could you please look into this? It was really disheartening. Also, maybe consider reducing the number of heals to 5 or 6—I think that would make more sense.   ( sorry my english,\n\nImages:\n- https://img.homerslotr.com/discord/ca/ca60d5da1a8acc3c100929027d44040c.webp\n- https://img.homerslotr.com/discord/d0/d0d9bbfbd878e703d65d056bf50273ef.webp"
   - id: lo-augment-originals
     title: "Keep the original loot and augment it with random enchantments, plus more random drops"
     group: items-gear
@@ -12493,10 +12502,11 @@ ideas:
     title: "Season 3 cutover: stand up the Season 3 realm on the SSD"
     group: progression
     epic: season3-launch
-    status: planned
+    status: implemented
     hidden: true
     type: Enhancement
     player: "HomelessSon (Server Admin)"
+    date: "2026-11-29"
     notes: "<div>Season 3's server is set up alongside Season 2.</div>"
     impl_notes: "Admin steps, run interactively with Claude. Source for seeding is S2 (not S1). Each step is in season-cutover-guide.md section 5 (5a home/run, 5b Anvil, 6 shared DBs, 7 Cloudflare, 9 systemd). Plan: ~/.claude/plans/what-is-your-feedback-optimized-melody-of-24e27b35-6c2a-4d2e-9594-3e21e0d17c94.md (2026-11-29). Run with /autopilot epic:season3-launch."
     depends_on: ['s3-cutover-prep']
@@ -12862,3 +12872,138 @@ ideas:
       - question: "Public to everyone, or only to players with a homerslotr account on Book of Chaos? Proposed: public, read-only, forking off (a season's chronicle is canon, not a branching game)."
         status: open
         answer: null
+  - id: bowman-of-the-deep
+    title: "Bowman of the deep"
+    group: progression
+    status: planned
+    hidden: true
+    type: Defect
+    player: "Fugdish (Try_this)"
+    date: "2026-12-05"
+    discord: {'thread_id': '1578856176144220253', 'channel_id': '1544082381076561930', 'url': 'https://discord.com/channels/514343293761486848/1578856176144220253'}
+    notes: "<div>Respawns  show up in a cloak (and not much else) with no arrows, so they run around punching you…</div>"
+    triage: true
+    comments:
+      - author: "Sync Bot"
+        date: "2026-12-05"
+        text: "Discord — Fugdish in Bowman of the deep (https://discord.com/channels/514343293761486848/1578856176144220253):\n\nRespawns  show up in a cloak (and not much else) with no arrows, so they run around punching you…"
+  - id: online-push-s3-401
+    title: "Season 3 wiki: Who's Online never updates (push refused with 401)"
+    group: wiki-tools
+    status: implemented
+    hidden: true
+    type: Defect
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-19"
+    commit: 763238aa284
+    notes: "<div>The Who's Online list on homerslotr.com works again. It had shown nobody since Season 3 launched.</div>"
+    impl_notes: "<div><b>Root cause (2026-12-19).</b> The apex is served by worker <code>nwn-homers-lotr-s3</code>, not <code>homers-lotr-wiki-s3</code>. <code>nwn-homers-lotr-s3</code> is the Workers Builds project connected to mrprice22/nwn_homers_lotr_s3. The dashboard import kept the repo-derived default name, and Workers Builds deploys to the project's name whatever <code>wrangler.jsonc</code> says. Every _s3 push since launch landed there (10 deployments 12-17..12-18, matching _s3's pushes). Its versions bind <code>env.STATUS</code> (KV b4bfb5c7...) and <code>env.ASSETS</code>, but it had <b>no secrets at all</b>, so <code>STATUS_TOKEN</code> was undefined and every POST got a 401. The 11-29 server.env.local rewrite was not the cause.</div><div><b>The stub.</b> <code>homers-lotr-wiki-s3</code> was created 2026-11-29 20:34:50Z by bin/s3-admin-prep's <code>wrangler secret put --name homers-lotr-wiki-s3</code>. That worker did not exist yet, so wrangler made an empty one to hold the secret: an Upload, then a Secret Change 1 s later, with no assets, no KV and no builds. The 2026-12-18 08:20 secret put printed Success (wrangler log 2026-12-18_14-20-14) and also went to the stub.</div><div><b>Why wrangler says 'fetch failed' on LinuxTower.</b> Node 26 gives each address 250 ms to connect (happy eyeballs). Connects to Cloudflare from this box measured 48-472 ms, and IPv6 has no route, so every attempt can time out and wrangler throws AggregateError ETIMEDOUT. <code>NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000</code> fixes it.</div><div><b>Fix (2026-12-19 08:5x, approved by the admin).</b> From an empty scratch dir: <code>sed -n -E 's/^SEASON_STATUS_PUSH_TOKEN=\"?([^\"]*)\"?.*/\\1/p' ~/GIT/nwn_homers_lotr_s3/server.env.local | tr -d '\\n' | NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000 wrangler secret put STATUS_TOKEN --name nwn-homers-lotr-s3</code>. It printed 'Success! Uploaded secret STATUS_TOKEN', and <code>wrangler secret list --name nwn-homers-lotr-s3</code> now shows STATUS_TOKEN. The last 401 was at 08:50:37; at 08:55:38 the journal shows 'pushed to https://homerslotr.com/api/online', and GET /api/online returned 3 players, stale:false. No code change.</div><div><b>Runbook.</b> season-cutover-guide.md v3.1: section 6 has the real worker table, both traps and a post-deploy verify; section 7 step 8 covers the push secret; section 5.7 step 4 says to check the build's worker before any secret put. Prereqs section 13 records the finding.</div>"
+    manual_steps:
+      - step: "On LinuxTower, set this season's push token on the worker that actually serves the apex: from an empty dir, sed -n -E 's/^SEASON_STATUS_PUSH_TOKEN=\"?([^\"]*)\"?.*/\\1/p' ~/GIT/nwn_homers_lotr_s3/server.env.local | tr -d '\\n' | NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000 wrangler secret put STATUS_TOKEN --name nwn-homers-lotr-s3. (Done 2026-12-19: 'Success! Uploaded secret STATUS_TOKEN'.)"
+        status: done
+        kind: admin
+        blocker: true
+      - step: "Within 10 minutes, journalctl --user -u nwn-season-online-push@nwn_homers_lotr_s3 shows 'pushed to https://homerslotr.com/api/online' or 'unchanged; skipping' and no 401. (Verified 2026-12-19 08:55: pushed; GET /api/online returned 3 players, stale:false.)"
+        status: done
+        kind: uat
+        tester: "admin"
+      - step: "Look at the Who's Online list on homerslotr.com while someone is on Season 3: it shows them."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Decide whether to delete the stub worker homers-lotr-wiki-s3 in the Cloudflare dashboard. It serves nothing: no assets, no KV, no builds, just a STATUS_TOKEN secret."
+        status: open
+        kind: admin
+      - step: "Decide whether _s3's SEASON_WORKER_NAME and wrangler.jsonc name should become nwn-homers-lotr-s3, the worker that really serves the season (a worker cannot be renamed). Until they do, any wrangler command run inside _s3 without --name acts on the stub."
+        status: open
+        kind: admin
+  - id: privacy-notice
+    title: "Privacy & Your Data: one page, linked from the server description and the journal"
+    group: wiki-tools
+    status: wip
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-17"
+    notes: "<div>A plain-words page on what the server records about your characters and account, what the wiki shows publicly, what the Discord bot reads, and how to ask for something to be removed. It is linked from the server description, so you can read it before you connect, and from a new Server Info journal entry.</div>"
+    impl_notes: "Owner's request, 2026-12-17: players should be able to read data and survey terms before connecting. Pieces: docs.manual/Privacy.html (wiki manual page); one line with its link in unpacked/module.ifo.json Mod_Description; bin/season-brand.py rewrites that description per season, so it must keep the line (extend its test); a 'Privacy &amp; Your Data' category in module.jrl.json given at login like the other Server Info journals. The page must cover: account name, CD key, characters, play sessions (activity-sessions.json, playtimedb), deaths, deeds (chronicle-deed-ingest, already recording since 2026-11-30), survey answers (player-survey), the public wiki (players, characters, kills, activity), the Discord bot reading the listed channels, Claude reading deeds once chronicle-daily-gm-step exists, OneDrive backups (nwn-season-backup@), retention and removal requests. Check in the game's server browser that the description shows before connecting. Must ship before player-survey goes live."
+    design_questions:
+      - question: "Approve the page's wording before it is published. Proposed: the agent drafts it in plain words and you edit it. It is a notice, not legal advice. Also: how long is data kept, and where do players send removal requests (Discord DM to the admin is the proposal)?"
+        status: answered
+        answer: "Admin, 2026-12-17. Retention: no fixed cut-off. Data is kept for the season and while its archive realm stays up. Backups prune themselves (every backup for 30 days, then one a month for 12 months), and old wiki pages stay in git history until it is squashed; the page says so. Removal and opt-out: in game (privacy-optout), with a Discord message to the admin as the fallback for anyone who can't log in. The page also names what is public on GitHub: roadmap.yaml in mrprice22/nwn-homers-lotr, including the player roster, and thread-links.json in mrprice22/nwn_discord_bot (the admin keeps both repos public). The wording still needs the admin's read once drafted."
+  - id: npc-callouts
+    title: "Well of Eru NPCs call out to you when they have something new for you"
+    group: qol
+    status: wip
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-17"
+    notes: "<div>The New Player's Guide and Halmir the Grey call out as you walk past when they have something new for you, the way Bill Ferny does in Bree: a code you haven't redeemed, a quest you now qualify for, or a new survey question. They remember what they have already told you, even across server restarts, so they won't repeat themselves.</div>"
+    impl_notes: "Shared by npguide-season3-codes, halmir-slim-callouts and player-survey. New include callout_inc.nss (a brand-new include, so it avoids the stale-.ncs include trap) and campaign DB calloutdb: table callouts(npc, topic, subject, at) where subject is the CD key for account topics (codes, surveys) and the character UUID for quest topics. Created in onmoduleload, never at login. Triggered by perception, like ferny_perc.nss: each NPC gets its own OnPerception wrapper that ExecuteScripts its current one (nw_c2_default2 for npguide, x2_def_percept for prsg_trainer) and then the call-out. At most one line per pass and a per-PC cooldown; a PC-local 'checked this session' guard runs before any SQL read so a crowd at the Well costs nothing. Spoken with SpeakString at talk volume, plain ASCII. 2026-12-19: the New Player's Guide's code call-out moved here from npguide-season3-codes (admin's decision; that item shipped the text and the 'Any codes for me?' list on their own). Build it on codes_inc.nss: Codes_Def/CODES_COUNT for the codes, the same announce/expiry/Codes_HasRedeemed/Codes_Refusal filters Codes_ListFor uses, and calloutdb to call out once per code per account. Never call out for a redeemed code."
+  - id: npguide-season3-codes
+    title: "New Player's Guide: Season 3 update, shorter talk, and a list of the codes you can still redeem"
+    group: qol
+    status: implemented
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-19"
+    commit: 5a5bff6fe82
+    docs: none
+    notes: "<div>The New Player's Guide at the Well of Eru is up to date for the new season and gets to the point faster. She covers what's new (levels 41 to 60, rolled loot, Shards of Fate, saved maps), where to go, and how to get started. Ask her \"Any codes for me?\" and she lists every redemption code you can still use, with what it gives and when it ends.</div>"
+    impl_notes: "<div><b>Shipped to the test realm 2026-12-19</b> (build homers_lotr_test_20261219_090751; the realm was off, so it loads at the next bin/test-realm up). Not committed yet. Add commit: when the admin asks for the commit.</div><div><b>Text.</b> npguide.dlg.json was rebuilt from a spec: 37 entries / 1,389 NPC words became 20 entries / 380 words, one or two sentences a line. Root menu: get started (Donations Chest, henchmen, Code:AmuletGift, Halmir the Grey for level-appropriate quests plus the wiki Leveling Guide), what's new this season (levels 41-60 and Legendary Feats, rolled loot and the Loot wishlist, Shards of Fate, map exploration XP; no season number, so the text survives a cutover), Any codes for me?, where to go (three tiers, each one entry listing its areas plus the useful facts: Isengard for evil characters, the Kallrist ferry from Tharbad, 'Mellon' at Moria), learn more (wiki, J &gt; Completed Server Info journals, Discord, Merit). The wiki host sits only in entries, so season-brand.py's dlg_rehost keeps rewriting it per realm (dev says dev.homerslotr.com by design; _s3 says homerslotr.com).</div><div><b>Codes.</b> New include codes_inc.nss: the code table (Codes_Def: display name, expiry, announce flag, plain description; CODES_COUNT) plus Codes_Expiration, Codes_EnsureSchema, Codes_IsExpired, Codes_HasRedeemed, Codes_Refusal (the veterans rule, moved unchanged) and Codes_ListFor. Dates compare as YYYYMMDD ints, because NWScript has no string less-than or greater-than. code_redeem.nss keeps only the chat handler, ApplyCodeBenefit and XP_LEVEL_60 (check_epic_tables reads it there), so redemption behaves as before. New conditional npg_codes_any.nss fills token 6700 (the 6700-6709 range is the guide's) and returns TRUE when the list is non-empty; the reply's second entry link is the 'you've used every code' fallback. Announced: everything but the two make-goods (Defect20260516, FateMended). bin/list-promo-codes.py now reads codes_inc.nss and prints the guide's description and the announce flag. INCLUDE TRAP: codes_inc.nss is included by code_redeem and npg_codes_any, so a later edit to it needs repack-homers-lotr-clean or a strings check.</div><div><b>Pages.</b> The landing page's Leveling Guide link pointed at manual/LevelingGuide.html, a 404 on the live apex; it now points at manual/Draft/LevelingGuide.html. Customizations/Progression.html#legendary-levels no longer says 'in development for Season 2, the climb past 40 is not open yet'; hub regenerated. The guide's call-outs (part 4) moved to npc-callouts.</div><div>Verified: tests/smoke-test exit 0, nwn_manager/bin/check-dlg-integrity 0 failing (npguide has no warnings), season-brand.py --check up to date, check_customizations_hub OK, roadmap-lint OK; strings on the installed .mod shows the code table in code_redeem.ncs and npg_codes_any.ncs and CUSTOM6700 in npguide.dlg.</div>"
+    manual_steps:
+      - step: "Talk to the New Player's Guide at the Well of Eru: every menu opens and [Back] works, and the lines read right. Sign off on the wording, or edit it."
+        status: open
+        kind: uat
+        tester: "admin"
+      - step: "'Any codes for me?' on an account that has redeemed nothing lists AmuletGift, ThirdAgeDawns, ForgeAnew, SecondBreakfast and ThirdAgeFounder with an 'until 2026-12-31' date (not AmuletGift). NewToMiddleEarth appears only on an account first seen on or after 2026-11-22."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Redeem one listed code (Code:ForgeAnew), ask again: it is gone from the list and redemption works exactly as before (reward given, chat line not broadcast, a second try says 'already redeemed')."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "On the admin account (a veteran) after redeeming the rest: NewToMiddleEarth is not listed, and once nothing is left she says you have used every code and points to Discord."
+        status: open
+        kind: uat
+        tester: "admin"
+  - id: halmir-slim-callouts
+    title: "Halmir the Grey: short and to the point, with quest and survey call-outs"
+    group: quests-areas
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-17"
+    notes: "<div>Halmir the Grey gets much shorter. One menu: quests for your level, re-pick your legendary feats, answer a quick survey, or goodbye. Each quest is one line: the quest, who gives it and where. He calls out to you when your level opens a new quest, or when there is a new survey question.</div>"
+    impl_notes: "Owner's request, 2026-12-17: 'his dialogue is way too long, slim it down, focus on being functional'. prsg_conv.dlg.json / prsg_trainer.utc.json; Halmir is spawned by prsg_spawn via prsg_enter. Root entry and the five band answers become one sentence each, 'quest: giver, place'. The quest list moves to one data file that generates an include (replacing the five hand-written bands, which halmir-quest-guide says must be updated by hand today); the call-out uses the same data to say when a character's level opens a quest. The legendary-feat re-pick (reply 111: legfeat_cond / legfeat_respec) must keep working. The twelve switched-off prestige branches (QL_LineOff 'prsg') stay dormant and untouched; they are most of the file's 5,236 words. Proposed call-out timeout: 14 days."
+    depends_on: ['npc-callouts']
+  - id: player-survey
+    title: "Quick player survey at Halmir the Grey (anonymous by default)"
+    group: qol
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-17"
+    notes: "<div>Halmir the Grey can ask you one or two quick questions about how the server is treating you. You can always skip. Answers are anonymous unless you choose to add your name.</div>"
+    impl_notes: "Owner's decision, 2026-12-17: anonymous by default, with an opt-in name. Questions in survey.yaml, generated into an include the way bin/gen-mw-quiz.py does mw_quiz_bank.yaml. One or two per visit, multiple choice, always skippable, no free text at first (Halmir points to Discord). Campaign DB surveydb, two unlinked tables: survey_asked(cdkey, question, asked_on) and survey_answers(id random, question, answer, week, level_band of three, name nullable) WITHOUT ROWID, so row order can't pair them. Honest limit, stated on the privacy page: with about 8 players a week someone could still guess, so bin/survey-report.py hides any breakdown under 5 answers. Must not go live before privacy-notice."
+    depends_on: ['privacy-notice', 'privacy-optout', 'halmir-slim-callouts', 'npc-callouts']
+    design_questions:
+      - question: "Approve the starter questions, each 1-5 or a short choice list: (1) How much did you enjoy the server this week? (2) How is the difficulty for your level? (3) What should we improve next: bosses, quests, loot, crafting, travel, or something else? (4) How likely are you to recommend Homer's LotR to a friend? Edit, add or drop any."
+        status: answered
+        answer: "Admin, 2026-12-17. First set: (1) enjoyment this week, 1-5, and (4) likely to recommend, 1-5, each asked at most weekly; (2) difficulty for my level, too easy / about right / too hard, with the level kept to three bands (1-20, 21-40, 41-60); (3) what to improve next: bosses, quests, loot, crafting, travel, other. A 'welcome back, why were you away' question was considered and left out. Accounts that opted out (privacy-optout) are never asked."
+  - id: privacy-optout
+    title: "Privacy switches: hide me on the wiki, leave me out of the Chronicle, no surveys, or forget me"
+    group: qol
+    status: planned
+    hidden: true
+    type: Enhancement
+    player: "HomelessSon (Server Admin)"
+    date: "2026-12-17"
+    notes: "<div>A Privacy choice at the New Player's Guide and in the rest menu. Three switches: hide me on the public wiki (you show as \"A traveller\", with no player page and no leaderboard places), leave my deeds out of the Season Chronicle, and don't ask me surveys. Plus \"Forget me\", which removes what the server holds about your account at the next nightly restart. Your choices follow your account into every season. Can't log in? Message the admin on Discord.</div>"
+    impl_notes: "Admin's decision, 2026-12-17. Account-level campaign DB privacydb (keyed by CD key: hide_wiki, no_chronicle, no_survey, forget_requested_at), shared across seasons the way meritdb and admindb are: add it to bin/season-shared-dbs.sh. Readers: (1) the wiki generator, nwn_manager/bin/nwn_wiki, beside its existing exclude_cdkeys for admins (cli.py:1182): anonymise as 'A traveller', drop the player page, drop leaderboard and Hall of Fame entries; (2) bin/chronicle/ingest.py, beside its admin exclusion; (3) player-survey never asks a no_survey account; (4) the Discord bot, through a roster flag. Removal: new bin/privacy-forget run in the nightly maintenance window: deletes or blanks that CD key's rows in every season DB and the activity-sessions cache, writes a log of what it removed, clears forget_requested_at. It cannot reach backups (gone within 12 months) or git history (gone when it is squashed); the privacy page says so. Defaults stay as today: recording on, opting out is one choice, effective from the next wiki build. Dialogue edits keep tests/check_dialog_integrity.py green."
+    depends_on: ['privacy-notice']
