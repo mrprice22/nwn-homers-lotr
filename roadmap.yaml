@@ -614,13 +614,29 @@ ideas:
   - id: more-combat-dummys-request
     title: "More combat dummys request"
     group: combat-classes
-    status: later
+    status: implemented
     type: Enhancement
     player: "Sync (Shync)"
-    date: "2026-08-29"
+    date: "2026-12-25"
+    commit: 1d71d399710
+    docs: none
     discord: {'thread_id': '1549086621306196028', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549086621306196028'}
-    notes: "<div><div><div><div><span>Another idea is to have a separate dummy with generic boss resists</span></div></div><div><div><span></span></div></div></div></div><div><div> <div><span>Like 80-90 ac and damage resist/immunities</span></div></div></div><div><div> <div><span>Or just add sauron as a punching bag </span><span><img src=\"https://discord.com/assets/e5bddb2a9171637d.svg\" alt=\"🤣\"></span></div></div></div><div><br></div><div>HomelessSon:<div><div><div><span>yeah I could add at least one more, and track stats against those, maybe one for a 'mid tier' boss and another for like an 'end tier' boss, I could literally spawn in one of the bosses and replace their scripts for this, they would keep all their items and feats/abilities</span></div></div><div><div></div></div></div><div><div> <div><span>heck maybe even a dojo where you can spawn in any boss for testing dps against</span></div></div></div>\n\n</div>"
+    notes: "<div><div><div><div><span>Another idea is to have a separate dummy with generic boss resists</span></div></div><div><div><span></span></div></div></div></div><div><div> <div><span>Like 80-90 ac and damage resist/immunities</span></div></div></div><div><div> <div><span>Or just add sauron as a punching bag </span><span><img src=\"https://discord.com/assets/e5bddb2a9171637d.svg\" alt=\"🤣\"></span></div></div></div><div><br></div><div>HomelessSon:<div><div><div><span>yeah I could add at least one more, and track stats against those, maybe one for a 'mid tier' boss and another for like an 'end tier' boss, I could literally spawn in one of the bosses and replace their scripts for this, they would keep all their items and feats/abilities</span></div></div><div><div></div></div></div><div><div> <div><span>heck maybe even a dojo where you can spawn in any boss for testing dps against</span></div></div></div>\n\n</div><div><b>New (2026-12-25):</b> a <b>Boss Combat Dummy</b> stands beside the regular one in Bree. It fights back like an endgame boss would defend: Armour Class 85, a quarter of every kind of damage turned aside, and 15 more shrugged off each physical blow. Hit it for 10 rounds the same way as the regular dummy, and your result goes to its own board, the <i>Hall of Champions (Boss Dummy)</i> sign next to it. Your character page on the wiki still shows only regular-dummy results. The numbers may be tuned once people have tried it.</div>"
     notes_h: 537
+    impl_notes: "cbd_dummy_boss.utc = cbd_dummy + NaturalAC 75 (AC 85) + VarTable CBD_TIER=1, CR kept 1 (out of gen-boss-registry). Defences are applied to the PACKET in cbd_damage (CBD_BossMitigate: -25% every type via CBD_BOSS_IMMUNE_PCT, then CBD_BOSS_SOAK 15 off base/bludg/pierce/slash, then NWNX_Damage_SetDamageEventData) rather than as EffectDamageImmunity/DR, so the measured DPR is exactly what landed whichever side of mitigation NWNX's event sits; the tier-0 dummy runs none of it. combatdummydb.sessions gains tier INTEGER NOT NULL DEFAULT 0 (PRAGMA-guarded ALTER in Cbd_InitDb); Cbd_Record takes nTier; Cbd_Sql filters s.tier=@tier and the best-row NOT EXISTS compares within tier. Second cbd_sign at bree (49,86) with CBD_TIER=1, LocName 'Hall of Champions (Boss Dummy)'; cbd_use copies the sign's tier onto the PC as cbd_tier. CBD_Respawn now takes the resref (cbd_death reads GetResRef while the corpse is valid). Dummy at bree (44,86). nwn_manager 7c99cc5: wiki character pages count tier 0 only. Include change: built with repack-homers-lotr-clean; onmoduleload.ncs verified to carry the ALTER. Numbers are a first proposal - tune the two consts in cbd_damage.nss + NaturalAC. Shipped without UAT (holiday batch)."
+    manual_steps:
+      - step: "Hit the Boss Combat Dummy in Bree for a full 10-round test: the combat log shows smaller hits than on the regular dummy, the end-of-test DPR matches the log, and the server log has no sqlite errors."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Use the 'Hall of Champions (Boss Dummy)' sign: the result is listed there with a 'Boss dummy -' title, and NOT on the regular Hall of Champions sign; the regular board still shows its old results."
+        status: open
+        kind: uat
+        tester: "any"
+      - step: "Kill or wait out a reset of the Boss Combat Dummy (if anything ever drops it): it comes back as the Boss Combat Dummy, not a regular one."
+        status: open
+        kind: uat
+        tester: "any"
   - id: combat-dummy-can-be-slain
     title: "Combat dummy can be slain"
     group: combat-classes
@@ -1140,12 +1156,19 @@ ideas:
   - id: house-of-the-guards-of-mordor-map-note
     title: "House of the Guards of Mordor (map note)"
     group: quests-areas
-    status: wip
+    status: implemented
     type: Defect
     player: Agent51950
-    date: "2026-08-24"
+    date: "2026-12-25"
+    commit: ae592848ad5
     discord: {'thread_id': '1549086886901981274', 'channel_id': '1544082381076561930', 'url': 'https://discord.com/channels/514343293761486848/1549086886901981274'}
-    notes: "<div><div><span>I'm in Barad-Dur and that map pin is for a locked building with a sign that reads \"House of the Guards of Mordor\"</span></div></div><div><div><div><div><div><div><div><a href=\"https://img.homerslotr.com/rescued/2f/2f56bdc737ad40d3088e536bcc80d0b7.webp\"></a><div><div><img src=\"https://img.homerslotr.com/rescued/2f/2f56bdc737ad40d3088e536bcc80d0b7.webp\" alt=\"Image\"></div></div></div></div></div></div></div></div></div>"
+    notes: "<div><div><span>I'm in Barad-Dur and that map pin is for a locked building with a sign that reads \"House of the Guards of Mordor\"</span></div></div><div><div><div><div><div><div><div><a href=\"https://img.homerslotr.com/rescued/2f/2f56bdc737ad40d3088e536bcc80d0b7.webp\"></a><div><div><img src=\"https://img.homerslotr.com/rescued/2f/2f56bdc737ad40d3088e536bcc80d0b7.webp\" alt=\"Image\"></div></div></div></div></div></div></div></div></div><div><b>Fixed (2026-12-25):</b> in Barad-Dûr: City the map pin on that locked building now reads <i>House of the Guards of Mordor (sealed)</i> instead of pointing to Thranduil's Hall, and the door carries the same name. It stays sealed.</div>"
+    impl_notes: "Hand-placed pin baradtemple in baraddur.git read 'Mirkwood: Thranduil's Hall' and sat on door baradtogom (LinkedTo Portcullis2 in thranduilshall, Locked + KeyRequired GoMHouseKey, which has no acquisition source - module-index/inaccessible_items.json). Relabelled the pin; door LocName 'baradtogom' -&gt; 'House of the Guards of Mordor'; door .gic Comment gains '@mapnote House of the Guards of Mordor (sealed)' so gen-map-notes --update-manual agrees with the hand pin. Door, key and link unchanged. check_map_notes green. Shipped without UAT (holiday batch)."
+    manual_steps:
+      - step: "Open the map in Barad-Dur: City: the pin at the locked building between the two 'House of the Guards of Mordor' signs reads 'House of the Guards of Mordor (sealed)', and hovering over the door shows the same name."
+        status: open
+        kind: uat
+        tester: "any"
   - id: petrification-respawn-defect-round-4
     title: "Petrification not reliably giving respawn option; also seems to wait 3 minutes instead of expected 2"
     group: combat-classes
@@ -1573,12 +1596,20 @@ ideas:
     title: "both of Witch King's heal pots are pickpocketable"
     group: combat-classes
     epic: difficulty-increase
-    status: planned
+    status: implemented
     type: Enhancement
     player: "-Methonash-"
-    date: "2026-08-20"
+    date: "2026-12-25"
+    commit: 33f51a3e29d
+    docs: none
     discord: {'thread_id': '1549086991407128767', 'channel_id': '1544082593362874469', 'url': 'https://discord.com/channels/514343293761486848/1549086991407128767'}
-    notes: "<span>A bit unfair to be able to PP both </span><a href=\"https://homerslotr.com/creatures/witchking\" target=\"_blank\" rel=\"noreferrer noopener\"><span>Witch King's</span></a><span> heal pots, let him have atleast one like the rest of the bosses<br>(make one of them unpickpocketable)</span>"
+    notes: "<span>A bit unfair to be able to PP both </span><a href=\"https://homerslotr.com/creatures/witchking\" target=\"_blank\" rel=\"noreferrer noopener\"><span>Witch King's</span></a><span> heal pots, let him have atleast one like the rest of the bosses<br>(make one of them unpickpocketable)</span><div><b>Done (2026-12-25):</b> the Witch-King keeps one of his two healing potions out of a pickpocket's reach. The other can still be lifted, like the rest of the bosses.</div>"
+    impl_notes: "Second nw_it_mpotion012 entry in witchking.utc ItemList set Pickpocketable=0, and the same entry on the witchking instance in thewitchkingsthr.git (respawn rebuilds from the blueprint, so both). Shipped without UAT by the admin's choice (holiday batch)."
+    manual_steps:
+      - step: "Pickpocket the Witch-King twice: one healing potion comes away, the second never does. Kill him and let him respawn, then check again."
+        status: open
+        kind: uat
+        tester: "rogue with high Pick Pocket"
   - id: Commoner-troll-faction
     title: "Ologai trolls (and the rest of Mount Gundabad) were in the Commoner faction"
     group: combat-classes
@@ -8782,6 +8813,7 @@ ideas:
     date: "2026-09-09"
     discord: {'thread_id': '1547305865365692486', 'channel_id': '1544082381076561930', 'url': 'https://discord.com/channels/514343293761486848/1547305865365692486'}
     notes: "<div>Joseph Campbell is not singing or cursing as expected.</div>"
+    dupe_of: meaningwave-bardsong-not-firing
     comments:
       - author: "Sync Bot"
         date: "2026-09-14"
@@ -9427,12 +9459,19 @@ ideas:
   - id: the-trans-banker-of-bree
     title: "The trans banker of Bree"
     group: banking
-    status: later
+    status: implemented
     type: Defect
     player: "Rajmund (Ray)"
-    date: "2026-09-14"
+    date: "2026-12-25"
+    commit: 7f73d655097
     discord: {'thread_id': '1549111459382960278', 'channel_id': '1544082381076561930', 'url': 'https://discord.com/channels/514343293761486848/1549111459382960278'}
-    notes: "<div>Bank manager looks like a woman but has the face (picture in conversation) of a man.</div>"
+    notes: "<div>Bank manager looks like a woman but has the face (picture in conversation) of a man.</div><div><b>Fixed (2026-12-25):</b> the Bank Manager in the Bank of Bree now has a woman's portrait in conversation, matching how she looks.</div>"
+    impl_notes: "bankmanager.utc (Gender 1, appearance 6) had PortraitId 123 = hu_m_30_ in cep2_top_2_71's portraits.2da (the top-priority copy). Set 87 = hu_f_21_ on the blueprint and the single breebank.git instance (the divergence gate does not compare portraits). Shipped without UAT (holiday batch)."
+    manual_steps:
+      - step: "Talk to the Bank Manager in the Bank of Bree: the conversation portrait is a woman."
+        status: open
+        kind: uat
+        tester: "any"
     comments:
       - author: "Sync Bot"
         date: "2026-09-14"
@@ -9440,12 +9479,19 @@ ideas:
   - id: greater-sequencer-robe
     title: "Greater Sequencer Robe"
     group: items-gear
-    status: later
+    status: implemented
     type: Defect
     player: "Rajmund (Ray)"
-    date: "2026-09-14"
+    date: "2026-12-25"
+    commit: 98fccc468a1
     discord: {'thread_id': '1549116578401091634', 'channel_id': '1544082381076561930', 'url': 'https://discord.com/channels/514343293761486848/1549116578401091634'}
-    notes: "<div>Description states it is capable of storing 2 apells, but Use says 3 and it can hold 3.</div>"
+    notes: "<div>Description states it is capable of storing 2 apells, but Use says 3 and it can hold 3.</div><div><b>Fixed (2026-12-25):</b> the Greater Sequencer Robe sold in Heaven's Foundry now says it stores three spells, which is what it holds.</div>"
+    impl_notes: "Heaven's Foundry store (heavensfoundry.git StoreList; no .utm/.uti exists for sequencer003) embeds the robe with DescIdentified = stock StrRef 91091, whose dialog.tlk text says 'capable of storing two spells'. Its Cast Spell props are iprp_spells 523 'ACTIVATE ITEM SEQUENCER 3' + 524 'CLEAR SEQUENCER', so it holds 3. Added a literal '0' description (stock text, 'three spells', rumour sentence dropped). NOT fixed: the stock x2_sequencer3 that xaniththemad003 (enchantedcave002 + xaniththemad.ute) drops and that the Donations chest can return (_inc_donations.nss case 142) reads the same stock text; fixing it means a module override of a stock resref, left out of this batch. Shipped without UAT (holiday batch)."
+    manual_steps:
+      - step: "Examine the Greater Sequencer Robe in Heaven's Foundry's store: the description says it stores three spells."
+        status: open
+        kind: uat
+        tester: "any"
     comments:
       - author: "Sync Bot"
         date: "2026-09-14"
