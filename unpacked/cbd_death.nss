@@ -48,5 +48,8 @@ void main()
     location lSpawn = GetLocalLocation(oSelf, CBD_VAR_SPAWN);
     if (!GetIsObjectValid(GetAreaFromLocation(lSpawn))) lSpawn = GetLocation(oSelf);
 
-    AssignCommand(GetModule(), DelayCommand(6.0, CBD_Respawn(lSpawn)));
+    // The resref is read NOW, while the corpse is still valid - the delayed
+    // call runs on the module after this object is gone.
+    string sResRef = GetResRef(oSelf);
+    AssignCommand(GetModule(), DelayCommand(6.0, CBD_Respawn(lSpawn, sResRef)));
 }

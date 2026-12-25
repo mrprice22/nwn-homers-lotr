@@ -73,6 +73,10 @@ void main()
     // changes the number the dummy exists to measure, which is exactly how the
     // first UAT of the feature ended up reporting a DPR of 0. Indestructibility
     // is only ever bought here from things that are NOT damage.
+    //
+    // The boss-tier dummy (CBD_TIER 1) is no exception: its damage immunity and
+    // soak are applied to the packet in cbd_damage, never as effects here, so
+    // what it counts is still exactly what landed.
 
     Cbd_InitDb();
 }

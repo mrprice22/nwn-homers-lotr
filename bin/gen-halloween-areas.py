@@ -48,7 +48,7 @@ OVERRIDES = {
     "bree": 0,   # the town: only hostiles are a graveyard encounter and the dummy
 }
 # Hostile-faction placements that are not threats (Combat Dummy diagnostic).
-IGNORE_TAGS = {"cbd_dummy"}
+IGNORE_TAGS = {"cbd_dummy", "cbd_dummy_boss"}
 # Areas never touched at all (event OFF there): the Well of Eru hub, admin
 # rooms and the card-game table. Pumpkins in a hub are clutter, not fun.
 EXCLUDED = {

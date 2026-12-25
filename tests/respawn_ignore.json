@@ -17,6 +17,8 @@
   "ignore": [
     { "area": "bree", "resref": "cbd_dummy",
       "reason": "Combat Dummy: cbd_death runs its own 6-second respawn (see cbd_inc.nss)" },
+    { "area": "bree", "resref": "cbd_dummy_boss",
+      "reason": "Boss-tier Combat Dummy: cbd_death runs its own 6-second respawn of its own resref (see cbd_inc.nss CBD_Respawn)" },
 
     { "area": "area078", "resref": "rangerofthe_2",
       "reason": "corpse prop - OnSpawn 'beatenrider' kills it instantly" },
