@@ -64,7 +64,7 @@ NEWCOMER_OVERRIDES = {
     ("cdkey", "UP6AJCKH"),
 }
 
-# Must match EnsureSchema() in unpacked/code_redeem.nss.
+# Must match Codes_EnsureSchema() in unpacked/codes_inc.nss.
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS redemptions ("
     " code TEXT NOT NULL, cdkey TEXT NOT NULL,"
