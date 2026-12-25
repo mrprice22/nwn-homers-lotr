@@ -725,6 +725,26 @@ cherry-pick flow: guide §5a.
 > rest of the branded surface. It would catch a hand-edit, but not the thing that
 > actually bites — the dashboard-side repo binding, which nothing local can see.
 
+> **It bit at the Season 3 cutover (found 2026-12-19, roadmap `online-push-s3-401`).**
+> The S3 repo was imported in the dashboard under the form's default project name,
+> `nwn-homers-lotr-s3`. Workers Builds deploys to the *project's* name and ignores
+> `wrangler.jsonc`'s `name`, so the apex has served from `nwn-homers-lotr-s3` since
+> launch, while `server.env`, `wrangler.jsonc` and `bin/s3-admin-prep` all say
+> `homers-lotr-wiki-s3`. Then `s3-admin-prep` ran
+> `wrangler secret put STATUS_TOKEN --name homers-lotr-wiki-s3`. That worker did not
+> exist yet, so wrangler created an empty one to hold the secret. The real worker
+> never got a `STATUS_TOKEN`, and Who's Online got a 401 every 5 minutes from
+> 2026-11-30 to 2026-12-19.
+>
+> The proposed name gate would have **passed**: `SEASON_WORKER_NAME` and
+> `wrangler.jsonc` agreed with each other, and both were wrong about the worker.
+> The check that catches it is the guide's §6 **deploy verify**: does the apex serve
+> this repo's `docs/index.html`, and are the secret and the KV binding on that same
+> worker? The guide now also says to type the project name at import and to prove it
+> with `wrangler deployments list` before any `secret put` (§5.7 step 4). Left for the
+> admin: delete the stub `homers-lotr-wiki-s3`, and decide whether `_s3`'s files
+> should name `nwn-homers-lotr-s3` (a worker cannot be renamed).
+
 ---
 
 ## Rehearsal before the first real Phase 1

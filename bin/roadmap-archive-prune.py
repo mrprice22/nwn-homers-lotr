@@ -2,7 +2,7 @@
 """Freeze an archived season's roadmap down to its merit-credit ledger.
 
 Run this ONCE, in an archived season's repo, at Phase 2 of a cutover (see
-season-cutover-guide.md §7 step 8). It deletes every `ideas:` entry whose
+season-cutover-guide.md §7 step 9). It deletes every `ideas:` entry whose
 status is not `deployed` and whose merit was never paid, drops any `epics:`
 entry left with no children, and regenerates docs.manual/Roadmap.html.
 

@@ -1,9 +1,23 @@
-# Season Cutover Runbook — Homer's LOTR (v3.0, repeatable)
+# Season Cutover Runbook — Homer's LOTR (v3.1, repeatable)
 
-> **Status:** v3.0 — a **season-agnostic** runbook. Everything below is written in
+> **Status:** v3.1 (2026-12-19) — a **season-agnostic** runbook. Everything below is written in
 > terms of **season N** (the outgoing/current season) and **season N+1** (the
 > incoming one). Run it unchanged every cutover; substitute the numbers.
 > It describes changes to make; it does **not** itself change any code, DB, or unit.
+
+> ### What changed in v3.1 — lessons from the Season 2 → 3 cutover
+>
+> - **§6 now describes how the wiki really deploys.** A push deploys to the worker the
+>   dashboard project is named, whatever `wrangler.jsonc` says. Season 3's wiki has served
+>   from `nwn-homers-lotr-s3` since launch, while every file said `homers-lotr-wiki-s3`. §6
+>   has the real worker table and a verify to run after every deploy.
+> - **§7 step 8: the Who's Online push secret.** Season 3's secret went onto a worker
+>   that serves nothing, and the roster push got a 401 every 5 minutes for three weeks
+>   without anyone noticing.
+> - **§5 step 12: launch codes and the New Player's Guide**, done in Phase 1 so early
+>   access can test them.
+> - **§8 step 2 (optional): squash the retired repo's wiki history.** The admin decides it
+>   each season.
 
 > ### What changed in v3.0 — read this if you knew v2
 >
@@ -272,8 +286,10 @@ The tools each phase calls into:
 | Rebrand a repo (§5.5, §7.6) | `python3 bin/season-brand.py --apply` |
 | Build a season's module (§5.5) | `repack-homers-lotr --project <repo>` |
 | Stand up / tear down a season's units (§5.9, §8.1) | `bin/season-units.sh --enable` / `--remove` |
-| Ops app-grid shortcuts (§5.10, §8.5) | `bin/season-shortcuts.sh --install` / `--remove` |
-| Freeze the archived roadmap (§7.8) | `python3 bin/roadmap-archive-prune.py --apply` |
+| Ops app-grid shortcuts (§5.10, §8.7) | `bin/season-shortcuts.sh --install` / `--remove` |
+| Freeze the archived roadmap (§7.9) | `python3 bin/roadmap-archive-prune.py --apply` |
+| Prove which worker serves a host, set its push secret (§6, §7.8) | `wrangler deployments list` / `secret list` / `versions view` / `secret put --name …` |
+| List launch codes and their expiries (§5.12) | `python3 bin/list-promo-codes.py` |
 
 Read that file's **Built** notes before the first Phase 1 — several items came
 out differently from the design sketched there, and one of them (the shared DBs
@@ -547,28 +563,42 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    repository**, not to a folder on this machine (§6). In v2 this step was a
    re-point dance, because the original repo kept changing which season it was.
    It no longer does: `nwn-homers-lotr` is dev's forever and stays bound to
-   `homers-lotr-wiki-dev`. So Phase 1 only **adds** a worker.
+   `nwn-homers-lotr-wiki-dev`. So Phase 1 only **adds** a worker.
 
    **Run this after step 5, not before.** The `cp -a` gave the new season repo
-   dev's `wrangler.jsonc`, which names **dev's** worker; step 5's
-   `season-brand.py --apply` rewrites it to `homers-lotr-wiki-s<N+1>`. Connect a
-   worker to the repo while that file still says `-dev` and the build deploys
-   under the wrong worker name — the collision §6 warns about.
+   dev's `wrangler.jsonc` and `src/index.js`, which name **dev's** worker and
+   host. Step 5's `season-brand.py --apply` rewrites both, so the first build
+   ships the season's own redirect, and any `wrangler` command run in the repo
+   defaults to the season's own name (§6).
 
    1. Create the season's GitHub repo and push it (§5a). Nothing is watching it
       yet, so this push is inert.
    2. Run step 5 in that repo and push, so `wrangler.jsonc` names
       `homers-lotr-wiki-s<N+1>`.
-   3. Create worker `homers-lotr-wiki-s<N+1>`, connected to
-      `mrprice22/nwn_homers_lotr_s<N+1>`, production branch `main`, and add the
-      custom domain `season<N+1>.homerslotr.com`. **The DNS record is created
-      automatically** — there is no separate DNS step.
+   3. Create the worker in the dashboard: Workers & Pages → Create → Import a
+      repository → `mrprice22/nwn_homers_lotr_s<N+1>`, production branch
+      `main`. **Type the project name: it must be `SEASON_WORKER_NAME`.** The
+      form fills in a name made from the repo (`nwn-homers-lotr-s<N+1>`), and
+      builds deploy to the *project's* name, not the `name` in
+      `wrangler.jsonc`. Season 3 kept the default, so its wiki serves from
+      `nwn-homers-lotr-s3` while every file in `_s3` says
+      `homers-lotr-wiki-s3` (§6). Then add the custom domain
+      `season<N+1>.homerslotr.com`. **The DNS record is created automatically**;
+      there is no separate DNS step.
+   4. **Check which worker the build went to before you touch it from the CLI.**
+      `wrangler deployments list --name <SEASON_WORKER_NAME>` must show a
+      deployment at the time of your push. If wrangler says no such worker exists,
+      stop: the build went to another name, so fix the project name first.
+      **Never run `wrangler secret put` before this check passes.** Against a
+      name that does not exist, it silently creates an empty worker to hold the
+      secret. That is where Season 3's `homers-lotr-wiki-s3` came from (§6).
 
    The outgoing season's worker and the apex binding are **not touched at Phase
    1**. The apex moves once, at Phase 2 (§7 step 7).
 
    Verify: push a trivial commit in each repo and confirm each build lands on its
-   own worker; `curl -I https://homerslotr.com`,
+   own worker (the newest `wrangler deployments list --name <worker>` entry is
+   your push); `curl -I https://homerslotr.com`,
    `https://season<N+1>.homerslotr.com` and `https://dev.homerslotr.com` all 200;
    each worker's `*.workers.dev` URL 301s to its own host (`src/index.js`).
 
@@ -588,6 +618,24 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    balance gained in testing is temporary. **Merit earned still counts**, and
    **admin access + player-home *entitlements* carry over** (both are shared) —
    though a home's *contents* (its storage chest) reset with everything else.
+12. **Launch codes and the New Player's Guide.** Pick the season's launch codes
+    now, while early access can still test them.
+    - For each code, choose its expiry and note it on the roadmap item that ships
+      it, so the deadline shows in the backlog and the release notes. The table
+      (name, expiry, whether the guide lists it, what it gives) is `Codes_Def()`
+      in `unpacked/codes_inc.nss`; the reward is in `ApplyCodeBenefit()` in
+      `code_redeem.nss`. `python3 bin/list-promo-codes.py` prints both.
+    - Refresh the New Player's Guide (`npguide`, at the Well of Eru) for the new
+      season's features and codes: her dialogue (`npguide.dlg.json`) and the
+      pages she points to (the landing page `index.html` and the Customizations
+      topic pages).
+    - Check that her **Any codes for me?** reply lists every launch code. It
+      reads the same table, so a code with `announce = TRUE` and a future expiry
+      shows up on its own.
+
+    Why this is a step: Season 3's five launch codes all expired on 2026-12-31,
+    and on 2026-12-17 the guide still mentioned only AmuletGift and nothing about
+    the season's new features.
 
 Iterate freely: this repo is the real season N+1 code base, and all development
 from here to go-live carries straight through.
@@ -753,6 +801,58 @@ That connection is the one piece of cutover state that lives *outside* the repo 
 nothing in `server.env` describes it, and `season-brand.py` cannot fix it. It is
 re-pointed by hand in the dashboard at Phase 1 (§5.7) and never touched again.
 
+**The worker is whatever the dashboard project is named.** A push to a connected
+repo deploys to that project's worker. The build uses `wrangler.jsonc` for the
+assets directory and the bindings (`STATUS` KV), but **not for the name**: the
+connection decides that. So the name in `wrangler.jsonc` and `SEASON_WORKER_NAME`
+only *document* the worker. They matter in one place: every `wrangler` command
+run inside the repo without `--name` uses the name from `wrangler.jsonc`. If that
+name is not the dashboard project's, those commands act on the wrong worker,
+or create a new one.
+
+**What actually serves each host** (checked 2026-12-19):
+
+| Host | Worker | Built from | Note |
+|---|---|---|---|
+| `homerslotr.com` (apex) | `nwn-homers-lotr-s3` | `mrprice22/nwn_homers_lotr_s3` | the import form's default name; `_s3` files say `homers-lotr-wiki-s3` |
+| `season3.homerslotr.com` | `nwn-homers-lotr-s3` | ″ | 301s to the apex while S3 is live |
+| `season2.homerslotr.com` | `homers-lotr-wiki-s2` | `mrprice22/nwn_homers_lotr_s2` | matches its files |
+| `dev.homerslotr.com` | `nwn-homers-lotr-wiki-dev` | `mrprice22/nwn-homers-lotr` | legacy name; matches dev's `wrangler.jsonc` |
+| — | `homers-lotr-wiki-s3` | nothing | **stub.** Created on 2026-11-29 by `wrangler secret put` against a name that did not exist yet. No assets, no KV binding, no builds, just a secret |
+
+Two traps, both from the Season 3 cutover:
+
+- **`wrangler secret put --name X` creates worker `X` if it does not exist.** It
+  says Success and leaves an empty worker holding the secret, while the worker
+  that actually serves the site never gets it. Check the name with
+  `wrangler deployments list --name X` first: a real wiki worker lists a
+  deployment for every push.
+- **`fetch failed` from wrangler on LinuxTower is a connect timeout, not an
+  outage.** Node gives each address 250 ms to connect, and connects from this box
+  to Cloudflare take anywhere from 50 to 500 ms (IPv6 has no route at all). When
+  every address times out, wrangler gives up with `fetch failed` /
+  `AggregateError [ETIMEDOUT]`. Give it longer:
+  ```bash
+  export NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000
+  ```
+  Only wrangler's Success line counts as done.
+
+**Verify after every deploy that matters** (Phase 1 step 7, Phase 2 step 7, and
+any time Who's Online or the apex looks wrong). Run it from the season repo:
+```bash
+W=<the worker from the table>      # never assume it is SEASON_WORKER_NAME
+export NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000
+curl -s https://homerslotr.com/index.html | cmp - docs/index.html && echo "apex = this repo"
+wrangler deployments list --name "$W" | grep Created: | tail -1   # = the time of your last push
+wrangler secret list --name "$W"                                 # lists STATUS_TOKEN
+wrangler versions view "$(wrangler deployments list --name "$W" \
+    | grep -oE '\(100%\) [0-9a-f-]+' | tail -1 | cut -d' ' -f2)" --name "$W" \
+    | grep -E 'env\.(STATUS|ASSETS)'                            # both bindings
+```
+All four must point at the **same** worker. A `cmp` mismatch soon after a push can
+be a build still running, so wait a few minutes and run it again. If the
+mismatch remains, the host is served by another worker.
+
 **A worker cannot be renamed in place.** "Renaming" means creating a new worker
 and re-binding its custom domain, which is why season 1's archive repo keeps
 `SEASON_WORKER_NAME="homers-lotr-wiki"` (its `SEASON_LEGACY_NAMES=1` covers this)
@@ -761,9 +861,11 @@ rather than being renamed to `-s1`.
 **Rule: every season owns a permanently-named worker `homers-lotr-wiki-s<N>`,
 permanently bound to `season<N>.homerslotr.com`. The apex `homerslotr.com` custom
 domain is *moved* between workers at Phase 2 — it is the only binding that ever
-changes.**
+changes.** That is the intent. Season 3 broke the naming half by accident (see the
+table above), and a worker cannot be renamed, so `nwn-homers-lotr-s3` keeps
+serving Season 3 for good.
 
-**The dev realm is a fourth worker**, `homers-lotr-wiki-dev`, permanently bound to
+**The dev realm is a fourth worker**, `nwn-homers-lotr-wiki-dev`, permanently bound to
 `dev.homerslotr.com` and built from the unnumbered repo. It is created once and
 never touched by a cutover, because dev never changes role.
 
@@ -779,12 +881,12 @@ guesses the hostname. Put a Cloudflare Access policy in front of it if that
 matters — it is zero code and costs nothing, and the alternative is that your
 next season's surprises are readable months early.
 
-This is why `season-brand.py` owning `wrangler.jsonc`'s name is mandatory rather
-than cosmetic. A new season repo starts as a `cp -a` of **dev**, so until it is
-rebranded its `wrangler.jsonc` names *dev's* worker — and two repos deploying one
-worker name collide, with the last push winning. Rebrand before connecting the
-worker (§5.7). (Season 1's existing worker may keep its legacy name; just bind
-`season1.homerslotr.com` to it.)
+`season-brand.py` still owns `wrangler.jsonc`'s name. Nothing deploys by it, but
+every `wrangler` command run in the repo defaults to it, and a new season repo
+starts as a `cp -a` of **dev**. Until it is rebranded, `wrangler secret put`
+there acts on *dev's* worker. Rebrand before connecting the worker (§5.7), and
+name the dashboard project to match. (Season 1's existing worker may keep its
+legacy name; just bind `season1.homerslotr.com` to it.)
 
 Archived seasons **keep publishing** during Phase 2 — players may still be on
 them, and their kill counts and activity charts should keep updating at their
@@ -999,22 +1101,62 @@ failed.
    full wiki regen + push **must already have landed** — otherwise the moment the
    domain moves, the public apex is the early-access wiki.
 
-8. **Prune the archived roadmap.** In `_s<N>`: `bin/roadmap-archive-prune.py`
+   Then run the **§6 deploy verify** against the apex. Its worker is the one that
+   needs the `STATUS` KV binding and the push secret (step 8). Find it with the
+   verify; don't assume it is `SEASON_WORKER_NAME`.
+
+8. **Who's Online: put the push secret on the apex's worker, then prove it.**
+   `nwn-season-online-push@<instance>` (`bin/push-online-status.py`) POSTs the
+   roster to `SEASON_STATUS_PUSH_URL` (`https://homerslotr.com/api/online`) with
+   `SEASON_STATUS_PUSH_TOKEN` from the new season's `server.env.local`. The worker
+   accepts it only when its `STATUS_TOKEN` secret matches, and otherwise answers
+   **401**.
+   - **Set it only after `server.env.local` is final, and from the file, never
+     pasted by hand.** Any later rewrite of that file (a new token, a restored or
+     copied file) means putting the secret again.
+     ```bash
+     cd "$(mktemp -d)"     # no wrangler.jsonc here, so nothing picks a default name
+     sed -n -E 's/^SEASON_STATUS_PUSH_TOKEN="?([^"]*)"?.*/\1/p' \
+         ~/GIT/nwn_homers_lotr_s<N+1>/server.env.local | tr -d '\n' \
+       | NODE_OPTIONS=--network-family-autoselection-attempt-timeout=3000 \
+         wrangler secret put STATUS_TOKEN --name <the apex's worker, from step 7>
+     ```
+   - **Only `✨ Success! Uploaded secret STATUS_TOKEN` counts.** LinuxTower's
+     connection to Cloudflare is flaky, and a failed call says `fetch failed`
+     (§6 has the cause). Success also only proves the secret landed on the name
+     you typed. Season 3's first two attempts both succeeded, on the stub.
+   - **Verify within 10 minutes:**
+     `journalctl --user -u nwn-season-online-push@nwn_homers_lotr_s<N+1> --since -10min | grep online-push`
+     shows `pushed to https://homerslotr.com/api/online` or
+     `unchanged; skipping`, and **no 401**. `curl -s https://homerslotr.com/api/online`
+     then returns the roster with `"stale":false`. A `timed out` or
+     `Connection reset` line is the network. A 401 is always the token or the
+     worker.
+   - The outgoing season keeps its own worker, KV and secret, and pushes to
+     `season<N>.homerslotr.com/api/online`. Set that URL in its `server.env` by
+     hand until `wiki-online-per-season` lands.
+
+   Season 3 skipped the verify. The secret was set on `homers-lotr-wiki-s3`, but
+   the apex was on `nwn-homers-lotr-s3`. Every push from go-live (2026-11-30 03:11)
+   to 2026-12-19 08:50 got a 401, and nothing alerted anyone (roadmap
+   `online-push-s3-401`).
+
+9. **Prune the archived roadmap.** In `_s<N>`: `bin/roadmap-archive-prune.py`
    keeps the rows that reached production (`status: deployed`) plus anything whose
    merit was really paid. Run `bin/gen-roadmap.py`, commit both files, and
    publish to that season's `roadmapdb`. The archived season's roadmap becomes a
    pure merit-credit ledger; the full backlog lives on in **dev**, untouched.
 
-9. **Go public.** Remove `NWN_PLAYERPASSWORD` from `_s<N+1>/server.env.local`,
+10. **Go public.** Remove `NWN_PLAYERPASSWORD` from `_s<N+1>/server.env.local`,
    start both servers, and confirm the browser lists season N+1 on its slot with
    NWSync alongside, and season N still on its own.
 
-10. **Verify.** Log in on both and confirm the same merit balance reads through.
+11. **Verify.** Log in on both and confirm the same merit balance reads through.
     On the new live season confirm the Donations Chest holds no cheat gear, Ping
     Pong is absent, and no wipe warning appears at login — the three things
     `season-profile.py` is responsible for.
 
-11. **Apply the returning-player reward** (§9) and announce: new season live, old
+12. **Apply the returning-player reward** (§9) and announce: new season live, old
     season still playable on its own port, old wiki at its subdomain.
 
 **Rollback.** Until Phase 3 this is fully reversible, and more cleanly than in
@@ -1114,7 +1256,42 @@ Once `_s<N>` is consistently empty for a decent stretch:
 
 1. Stop and disable its server + NWSync systemd instances, and its wiki-publish
    and backup units.
-2. **Stop pushing that repo — with a control, not a promise.** Step 1 already
+2. **Optional, decided by the admin each season: squash the retired repo's wiki
+   history.** Each realm repo is about 1.1–1.2 GB locally, nearly all of it
+   generated `docs/` commits (one per server-empty and one per nightly
+   republish), and every one of them carries player names, characters and kill
+   counts. Data removed from a player's pages (`privacy-optout`'s *Forget me*)
+   only leaves git once that history is gone, and the privacy notice promises
+   that. This step **destroys history** (a force-push of `main`), so take the
+   backup first, and do it **before step 3**: an archived GitHub repo is
+   read-only and refuses the push.
+   ```bash
+   cd ~/GIT/nwn_homers_lotr_s<N>
+   git status --short                       # must be empty (step 1 stopped the publishers)
+   B=~/season-archives; mkdir -p "$B"       # outside ~/GIT: a copy in ~/GIT is a "realm" (CLAUDE.md)
+   git clone --mirror . "$B/nwn_homers_lotr_s<N>.git"
+   git bundle create "$B/nwn_homers_lotr_s<N>-$(date +%F).bundle" --all
+   git bundle verify "$B/nwn_homers_lotr_s<N>-$(date +%F).bundle"
+   git checkout --orphan squashed
+   git commit -q -m "Season <N> archive: history squashed at retirement"
+   git branch -M squashed main
+   git push --force origin main
+   git branch                               # delete every other local branch (s<N>-dev-history
+   git tag                                  #   is dev's history, which dev still holds) and tag
+   git stash clear
+   git reflog expire --expire=now --all && git gc --prune=now --aggressive
+   du -sh .git                              # expect a few hundred MB, down from ~1.1 GB
+   ```
+   - GitHub can keep unreachable commits for a while: reachable by SHA, in cached
+     views and in any fork. A complete purge needs a request to GitHub Support.
+   - **The backup holds everything the squash removed**, so it has to age out as
+     well. Delete it on the retention the privacy page states (backups keep one a
+     month for 12 months), and record the delete date on that season's
+     retirement roadmap item.
+   - Nothing later depends on the old history: promotion never targets a retired
+     repo, and the dev repo is untouched.
+
+3. **Stop pushing that repo — with a control, not a promise.** Step 1 already
    removes both automated pushers (stopping the server ends
    `serve --auto-publish`; disabling `nwn-season-wiki-publish@` ends the
    per-boot republish), so what's left is a stray manual push or a unit someone
@@ -1123,18 +1300,18 @@ Once `_s<N>` is consistently empty for a decent stretch:
    disconnect its Workers Build in the dashboard. Cloudflare keeps serving its
    last-deployed `docs/` frozen at `season<N>.homerslotr.com` indefinitely, with
    no build connection and no maintenance.
-3. Leave its home dir on disk, or take one final cold archive of vault + DBs.
+4. Leave its home dir on disk, or take one final cold archive of vault + DBs.
    Its runtime dirs stay reserved to that season's number.
-4. **Nothing to retire in the live module.** The old design had a cross-advert
+5. **Nothing to retire in the live module.** The old design had a cross-advert
    sign here that needed switching off; the notice now lives on the *archived*
    season's own board, which stops being reachable when its server stops. So no
    rebrand, repack or deploy is needed at Phase 3.
-5. **Retire it in the season registry.** In dev's `seasons.json`, set season N to
+6. **Retire it in the season registry.** In dev's `seasons.json`, set season N to
    `role: archived` and `deep_link: false` (its frozen wiki keeps no promise that
    today's page paths exist, so the season switcher links its root). Keep its
    `summary` path: that frozen file is the season's whole Season Trends history
    once its run dir is cleaned.
-6. **Delete the retired season's *ops* app-grid shortcuts** (its restart / stop /
+7. **Delete the retired season's *ops* app-grid shortcuts** (its restart / stop /
    monitor `.desktop` files) — the server they drove is gone (§6a). The combined
    all-realm monitor is **not** touched: it belongs to no season, and it stops
    showing the retired realm on its own once that container is gone. Leave the
@@ -1193,12 +1370,15 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] New season's run dir seeded with `settings.tml` **before first boot** (§5.5a) — a missing bind-mount source becomes a directory
 - [ ] Both shared symlinks (`meritdb`, `admindb`) created **before the new server's first boot** and verified with `ls -l` (§5.6)
 - [ ] House area-tags checked: every `admindb.houses.area_tag` exists in the new season (§5)
-- [ ] Worker `homers-lotr-wiki-s<N+1>` created against the **new** repo + custom domain `season<N+1>.homerslotr.com` — **after** the rebrand push (§5.7), or the build deploys under dev's worker name
+- [ ] Worker `homers-lotr-wiki-s<N+1>` created against the **new** repo + custom domain `season<N+1>.homerslotr.com`, **after** the rebrand push (§5.7). Type the project name; the import form defaults to `nwn-homers-lotr-s<N+1>`
+- [ ] `wrangler deployments list --name <SEASON_WORKER_NAME>` shows the push landed there, checked **before** any `wrangler secret put` (§5.7)
 - [ ] All three hosts return 200; a test push in each repo builds only its own worker
 - [ ] Router: the new slot's `<NWN_PORT>/udp` and `<NWNSYNC_PORT>/tcp` forwarded
 - [ ] Its systemd instance enabled; all three servers up after a reboot
 - [ ] Aux services stood up (§6a): per-season backup subfolder; per-season ops + build shortcuts
 - [ ] Wipe warning announced to testers; `season-profile.py --check` shows the merit shop closed off-production (§7b)
+- [ ] Launch codes chosen: each code's expiry picked and noted on its roadmap item; `bin/list-promo-codes.py` shows them (§5.12)
+- [ ] Refresh the New Player's Guide (dialogue and pages) for the new season's features and codes; her "Any codes for me?" lists every launch code (§5.12)
 
 **Phase 2 — go live**
 - [ ] `bin/season-golive-check ~/GIT/nwn_homers_lotr_s<N+1>` passes (re-run after the role flip)
@@ -1219,6 +1399,8 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] Merit escrow (§7b): nothing to do while `SP_MERIT_SHOP` kept early access closed; apply a policy only if it was relaxed
 - [ ] Archived season's `recent_updates` board re-texted to "season has ended", naming the new season's port
 - [ ] Apex custom domain **removed** from the old worker, **added** to the new one, zone cache purged
+- [ ] §6 deploy verify on the apex: its `index.html` matches the new season repo's `docs/index.html`, and `STATUS_TOKEN` plus the `STATUS` KV binding are on **that same worker** (§7.7)
+- [ ] Who's Online secret set from the final `server.env.local` (never pasted) on the apex's worker. Only "Success! Uploaded secret" counts. Within 10 minutes the push journal shows `pushed to …` or `unchanged; skipping` and no 401. Re-do this after any later rewrite of `server.env.local` (§7.8)
 - [ ] `season<N+1>.homerslotr.com` now 301s to the apex; `season<N>.` serves the archive
 - [ ] Archived roadmap pruned to `awarded`-only; `gen-roadmap.py`; published to its `roadmapdb`
 - [ ] Player password removed; all servers verified in the server browser
@@ -1228,6 +1410,7 @@ Copy this into the announcement/tracking issue for each cutover.
 **Phase 3 — retire**
 - [ ] (No live-module change needed — the archived season's own board goes away with its server)
 - [ ] Season-N server + NWSync stopped and disabled
+- [ ] *(Optional, admin's decision)* Wiki history squashed **before** the repo is archived: mirror and bundle backup outside `~/GIT` first, orphan `main` force-pushed, local branches, reflog and gc cleaned, backup's delete date recorded (§8.2)
 - [ ] Its wiki-publish and backup units disabled
 - [ ] Season-N GitHub repo archived read-only (`gh repo archive`); its Workers Build disconnected
 - [ ] Retired season's ops + build app-grid shortcuts deleted (§6a); **dev's and the combined all-realm monitor left alone**
@@ -1271,8 +1454,10 @@ Copy this into the announcement/tracking issue for each cutover.
 - **Capture surprises back into this file.** Anything that bit you during a
   cutover belongs here before you forget it.
 
-*v2.2 — first written for the season 1 → 2 cutover, but parameterized for every
-cutover after it. v2.1 added the auxiliary-service handling (§6a) and the
-redemption-code split (§2). v2.2 adds the git topology and two-repo overlap model
-(§5a), the ordered Workers-Builds re-point (§5.7), and the `server.env.local`
-port swap (§7.5).*
+*v3.1 (2026-12-19) adds what the Season 2 → 3 cutover taught: §6 now matches how
+Workers Builds actually deploys, with a verify to run after every deploy; the Who's
+Online push secret (§7.8); launch codes and the New Player's Guide (§5.12); and
+an optional history squash at retirement (§8.2). v3.0 made the unnumbered repo a
+permanent dev realm. v2.x (season 1 → 2) added the auxiliary services (§6a), the
+redemption-code split (§2), and the git topology and Workers-Builds re-point
+(§5a, §5.7).*
