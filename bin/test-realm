@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # test-realm — switch the dev/test realm on for a UAT session, and off again.
 #
-# Since 2026-12-04 the dev realm is OFF BY DEFAULT. It is not started at boot
-# (bin/season-units.sh deliberately leaves the SEASON_ROLE=dev server unit out of
-# default.target), so the 03:03 daily reboot also switches it off. The live and
-# archive seasons are untouched: they still start on every boot.
+# The dev realm starts at boot like the seasons and comes back after the 03:03
+# daily reboot (admin's decision, 2026-12-19). From 2026-12-04 to 2026-12-19 it
+# was off by default and started only for UAT; this script dates from then and
+# is still the way to switch it off or on mid-day.
 #
 #   bin/test-realm up        # start it for UAT, then follow the log until it loads
 #   bin/test-realm up --no-watch
 #   bin/test-realm down      # clean stop (refuses while players are on; --force)
 #   bin/test-realm status    # running? who's on? is it set to start at boot?
 #
-# Once up it stays up until `down` or the next daily reboot -- nothing else turns
-# it off. A build published while it is down (bin/rebuild-and-arm,
-# bin/publish-and-arm) is simply picked up by the next `up`.
+# A `down` lasts until `up` or the next daily reboot, which starts it again. A
+# build published while it is down (bin/rebuild-and-arm, bin/publish-and-arm) is
+# picked up by the next `up` or the next boot, whichever comes first.
 #
 # Dev-realm only: it refuses to run from a season repo, so it can never stop the
 # live season by accident.
@@ -56,9 +56,9 @@ boot_state() {
   # `is-enabled` on a linked instance reports "linked"/"enabled" ambiguously;
   # what actually starts it at boot is the default.target.wants link.
   if [[ -e $HOME/.config/systemd/user/default.target.wants/$UNIT ]]; then
-    echo "STARTS AT BOOT (expected off -- re-run bin/season-units.sh --enable)"
+    echo "starts at boot"
   else
-    echo "off at boot (on demand only)"
+    echo "OFF AT BOOT (expected on -- re-run bin/season-units.sh --enable)"
   fi
 }
 

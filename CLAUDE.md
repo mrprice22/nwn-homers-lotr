@@ -465,25 +465,26 @@ words simply falls back to its type emoji, and everything that is not an emoji c
 is stripped out of the ones it did answer. If the box is unreachable it warns and emits the deterministic
 notes, so `--flavor` is never the difference between output and no output.
 
-### The dev/test realm is on demand
+### The dev/test realm: starts at boot, switchable mid-day
 
-**Since 2026-12-04 the dev realm is OFF by default.** Its server unit is not hooked
-into `default.target` (`bin/season-units.sh` leaves the `SEASON_ROLE=dev` server out
-and removes any old boot link on `--enable`), so the daily reboot switches it off and
-it stays off until the admin asks for a UAT session. The live and archive seasons
-(S3, S2) still start on every boot.
+**The dev realm starts at boot again and comes back after every daily reboot**
+(admin's decision, 2026-12-19). From 2026-12-04 to 2026-12-19 it was on demand: off
+by default and started only for UAT. `bin/season-units.sh --enable` now hooks the
+`SEASON_ROLE=dev` server into `default.target` like every other role.
+`bin/test-realm` still switches it mid-day:
 
 ```
-bin/test-realm up       # start for UAT (stays up until `down` or the next daily reboot)
-bin/test-realm down     # clean stop; refuses while players are on (--force)
-bin/test-realm status
+bin/test-realm up       # start it (if it was switched off)
+bin/test-realm down     # clean stop until `up` or the next boot; refuses while players are on (--force)
+bin/test-realm status   # running? who's on? starts at boot?
 ```
 
-**Do not start the test realm unless the admin asks for it.** `bin/rebuild-and-arm`
+**If the admin switched it off, leave it off** unless asked. `bin/rebuild-and-arm`
 and `bin/publish-and-arm` still work while it is down: the build is installed and
-picked up by the next `up`, nothing is armed, and `publish-and-arm` runs
+picked up by the next `up` or boot, nothing is armed, and `publish-and-arm` runs
 `refresh-nwsync` straight away instead of in a down window (nothing is being
-served, so there is no manifest/hak mismatch to avoid).
+served, so there is no manifest/hak mismatch to avoid). A stopped test realm never
+raises a `realm-down` alert: `bin/netmon` alerts on live and archive realms only.
 
 ### Host health: `bin/netmon` and roadmap.homerslotr.com/status
 

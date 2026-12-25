@@ -13,7 +13,7 @@ in the page is never the privacy mechanism. A logged-out visitor gets uptime,
 tick rate and latency for the realms players can be on -- the live season and
 any archived season that still starts at boot. A caller holding `serverlog`
 (the admin monitor capability) also gets the WiFi link (band, signal, bitrate),
-the alert log and the on-demand test realm. Never on either: IP addresses, the
+the alert log and the test realm. Never on either: IP addresses, the
 gateway address, the WiFi network name or anything else that maps the home
 network.
 
@@ -382,7 +382,7 @@ function render(){
   const rs = $("realms"); rs.textContent = "";
   for (const r of d.realms){
     const c = el("div", "card realm"); const h = el("h3"); let st = chip(r.up, "Online", "Offline");
-    if (r.role === "dev" && !r.up){ st = el("span", "chip neutral"); st.append(el("span", "ico", "–"), el("span", null, "Off — on demand")); }
+    if (r.role === "dev" && !r.up){ st = el("span", "chip neutral"); st.append(el("span", "ico", "–"), el("span", null, "Off")); }
     h.append(el("span", null, r.label + (r.public ? "" : " (admin only)")), st); c.append(h);
     const g = el("div", "kv");
     kv(g, r.up && r.since ? fmtDur(d.generated_at - r.since) : "—", "up for");
