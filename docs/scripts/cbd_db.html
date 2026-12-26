@@ -87,7 +87,16 @@
 // Campaign DB &quot;combatdummydb&quot; (file database/combatdummydb.sqlite3), table
 // sessions: one row per completed 10-round test.
 //
-//   id, cdkey, player_name, uuid, char_name, dpr, total_damage, rounds, at
+//   id, cdkey, player_name, uuid, char_name, dpr, total_damage, rounds, at,
+//   tier
+//
+// `tier` says WHICH dummy the test was against: 0 the standard dummy, 1 the
+// boss-tier dummy (roadmap more-combat-dummys-request), whose hits are
+// mitigated on purpose. Every view is filtered to one tier - a boss result and
+// a standard result are different measurements and must never share a board.
+// The tier comes from the dummy (CBD_TIER local, set on its blueprint) when a
+// test is recorded, and from the sign (CBD_TIER on the placed sign) when the
+// board is browsed; cbd_use copies the sign&#x27;s onto the PC as &quot;cbd_tier&quot;.
 //
 // Identity is split the same way as bst_db.nss: `uuid` (GetObjectUUID) is the
 // CHARACTER, `cdkey` (GetPCPublicCDKey) is the ACCOUNT. Attacks per round are
@@ -100,7 +109,7 @@
 //           result across all its characters), paged 10 + 10
 //
 // Custom tokens: 6400 header, 6401-6410 rows, 6411 footer.
-// Per-PC locals: &quot;cbd_mode&quot;, &quot;cbd_off&quot;, &quot;cbd_total&quot;.
+// Per-PC locals: &quot;cbd_mode&quot;, &quot;cbd_off&quot;, &quot;cbd_total&quot;, &quot;cbd_tier&quot;.
 
 const string CBD_DB       = &quot;combatdummydb&quot;;
 const int    CBD_TOK_HEAD = 6400;
@@ -131,13 +140,30 @@ void Cbd_InitDb()
     q = SqlPrepareQueryCampaign(CBD_DB,
         &quot;CREATE INDEX IF NOT EXISTS idx_sessions_dpr ON sessions(dpr DESC)&quot;);
     SqlStep(q);
+
+    // tier column (boss-tier dummy). CREATE TABLE IF NOT EXISTS never alters a
+    // table that already exists, so every live DB needs this migration; PRAGMA
+    // first so a boot with the column present logs no SQL error. DEFAULT 0
+    // makes every row recorded before the boss dummy a standard-dummy result,
+    // which is exactly what it was.
+    int bHasTier = FALSE;
+    q = SqlPrepareQueryCampaign(CBD_DB, &quot;PRAGMA table_info(sessions)&quot;);
+    while (SqlStep(q))
+        if (SqlGetString(q, 1) == &quot;tier&quot;) { bHasTier = TRUE; break; }
+    if (!bHasTier)
+    {
+        q = SqlPrepareQueryCampaign(CBD_DB,
+            &quot;ALTER TABLE sessions ADD COLUMN tier INTEGER NOT NULL DEFAULT 0&quot;);
+        SqlStep(q);
+    }
 }
 
-void Cbd_Record(object oPC, float fDpr, int nTotalDamage, int nRounds)
+void Cbd_Record(object oPC, float fDpr, int nTotalDamage, int nRounds,
+                int nTier = 0)
 {
     sqlquery q = SqlPrepareQueryCampaign(CBD_DB,
         &quot;INSERT INTO sessions (cdkey, player_name, uuid, char_name, dpr,&quot; +
-        &quot; total_damage, rounds) VALUES (@k, @p, @u, @c, @d, @t, @r)&quot;);
+        &quot; total_damage, rounds, tier) VALUES (@k, @p, @u, @c, @d, @t, @r, @tier)&quot;);
     SqlBindString(q, &quot;@k&quot;, GetPCPublicCDKey(oPC));
     SqlBindString(q, &quot;@p&quot;, GetPCPlayerName(oPC));
     SqlBindString(q, &quot;@u&quot;, GetObjectUUID(oPC));
@@ -145,17 +171,19 @@ void Cbd_Record(object oPC, float fDpr, int nTotalDamage, int nRounds)
     SqlBindFloat (q, &quot;@d&quot;, fDpr);
     SqlBindInt   (q, &quot;@t&quot;, nTotalDamage);
     SqlBindInt   (q, &quot;@r&quot;, nRounds);
+    SqlBindInt   (q, &quot;@tier&quot;, nTier);
     SqlStep(q);
 }
 
 // ---------------------------------------------------------------------------
 // Browsing
 
-string Cbd_ModeTitle(int nMode)
+string Cbd_ModeTitle(int nMode, int nTier = 0)
 {
-    if (nMode == 1) return &quot;Your account - best result per character&quot;;
-    if (nMode == 2) return &quot;Your account - 10 most recent tests&quot;;
-    return &quot;Server-wide - top &quot; + IntToString(CBD_TOP_MAX) + &quot; (best per player)&quot;;
+    string sPre = (nTier == 1) ? &quot;Boss dummy - &quot; : &quot;&quot;;
+    if (nMode == 1) return sPre + &quot;Your account - best result per character&quot;;
+    if (nMode == 2) return sPre + &quot;Your account - 10 most recent tests&quot;;
+    return sPre + &quot;Server-wide - top &quot; + IntToString(CBD_TOP_MAX) + &quot; (best per player)&quot;;
 }
 
 // One &quot;keep only the best row&quot; filter, written once. The correlated NOT EXISTS
@@ -165,6 +193,7 @@ string Cbd_BestRowFilter(string sPartitionCol)
 {
     return &quot; AND NOT EXISTS (SELECT 1 FROM sessions b WHERE b.&quot; +
            sPartitionCol + &quot; = s.&quot; + sPartitionCol +
+           &quot; AND b.tier = s.tier&quot; +
            &quot; AND (b.dpr &gt; s.dpr OR (b.dpr = s.dpr AND b.id &lt; s.id)))&quot;;
 }
 
@@ -180,7 +209,7 @@ string Cbd_Sql(int nMode, int bCount)
 
     string sCols = bCount ? &quot;COUNT(*)&quot;
                           : &quot;player_name, char_name, dpr, &quot; + sWhen;
-    string sSql  = &quot;SELECT &quot; + sCols + &quot; FROM sessions s WHERE 1=1&quot;;
+    string sSql  = &quot;SELECT &quot; + sCols + &quot; FROM sessions s WHERE s.tier = @tier&quot;;
 
     if (nMode == 1)
         sSql += &quot; AND s.cdkey = @k&quot; + Cbd_BestRowFilter(&quot;uuid&quot;);
@@ -202,6 +231,7 @@ int Cbd_Total(object oPC, int nMode)
 {
     sqlquery q = SqlPrepareQueryCampaign(CBD_DB, Cbd_Sql(nMode, TRUE));
     if (nMode == 1 || nMode == 2) SqlBindString(q, &quot;@k&quot;, GetPCPublicCDKey(oPC));
+    SqlBindInt(q, &quot;@tier&quot;, GetLocalInt(oPC, &quot;cbd_tier&quot;));
 
     int nTotal = 0;
     if (SqlStep(q)) nTotal = SqlGetInt(q, 0);
@@ -219,7 +249,7 @@ void Cbd_BuildPage(object oPC)
     int nTotal = Cbd_Total(oPC, nMode);
     SetLocalInt(oPC, &quot;cbd_total&quot;, nTotal);
 
-    SetCustomToken(CBD_TOK_HEAD, Cbd_ModeTitle(nMode));
+    SetCustomToken(CBD_TOK_HEAD, Cbd_ModeTitle(nMode, GetLocalInt(oPC, &quot;cbd_tier&quot;)));
     int i;
     for (i = 0; i &lt; CBD_PAGE; i++) SetCustomToken(CBD_TOK_ROW0 + i, &quot;&quot;);
 
@@ -236,6 +266,7 @@ void Cbd_BuildPage(object oPC)
 
     sqlquery q = SqlPrepareQueryCampaign(CBD_DB, Cbd_Sql(nMode, FALSE));
     if (nMode == 1 || nMode == 2) SqlBindString(q, &quot;@k&quot;, GetPCPublicCDKey(oPC));
+    SqlBindInt(q, &quot;@tier&quot;, GetLocalInt(oPC, &quot;cbd_tier&quot;));
     SqlBindInt(q, &quot;@lim&quot;, nLimit);
     SqlBindInt(q, &quot;@off&quot;, nOff);
 

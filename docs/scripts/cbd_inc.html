@@ -175,6 +175,11 @@ const string CBD_VAR_LAST_SRC = &quot;CBD_LAST_SRC&quot;;
 //
 // This is temporary UAT instrumentation (roadmap combat-dummy).
 const string CBD_VAR_DEBUG    = &quot;CBD_DEBUG&quot;;
+// Which dummy this is: 0 (or unset) the standard dummy, 1 the boss-tier dummy
+// (cbd_dummy_boss, roadmap more-combat-dummys-request). Set in the blueprint&#x27;s
+// VarTable, never at runtime. Tier 1 mitigates every hit in cbd_damage and
+// records to its own leaderboard (cbd_db.nss `tier`).
+const string CBD_VAR_TIER     = &quot;CBD_TIER&quot;;
 
 // The readout&#x27;s palette. Three colours, so a glance at the log separates the
 // running commentary from the answer from the instrumentation:
@@ -205,7 +210,7 @@ void   CBD_CancelSession(object oDummy, string sWhy);
 void   CBD_ClearCooldown(object oDummy, int nToken);
 void   CBD_Reject(object oDummy, object oSrc);
 void   CBD_TrackAttack(struct NWNX_Damage_AttackEventData data);
-void   CBD_Respawn(location lLoc);
+void   CBD_Respawn(location lLoc, string sResRef = &quot;&quot;);
 void   CBD_Watchdog(object oDummy, int nToken);
 void   CBD_Touch(object oDummy);
 void   CBD_SelfDestruct(object oDummy, object oPC, int nToken);
@@ -221,10 +226,12 @@ void   CBD_Debug(object oDummy, object oPC, string sMsg);
 // ---------------------------------------------------------------------------
 
 // DelayCommand can only defer a void call, and CreateObject returns an object,
-// so the respawn in cbd_death goes through this.
-void CBD_Respawn(location lLoc)
+// so the respawn in cbd_death goes through this. cbd_death passes the dead
+// dummy&#x27;s own resref, so the boss-tier dummy comes back as itself.
+void CBD_Respawn(location lLoc, string sResRef = &quot;&quot;)
 {
-    CreateObject(OBJECT_TYPE_CREATURE, CBD_RESREF, lLoc);
+    if (sResRef == &quot;&quot;) sResRef = CBD_RESREF;
+    CreateObject(OBJECT_TYPE_CREATURE, sResRef, lLoc);
 }
 
 // The PC that owns oSrc: oSrc itself if it is a PC, else the top of its master
@@ -591,7 +598,8 @@ void CBD_EndSession(object oDummy)
     // Nothing happened - don&#x27;t pollute the leaderboard with idle sessions.
     if (nDmgTot &lt;= 0) return;
 
-    Cbd_Record(oPC, fDpr, nDmgTot, CBD_ROUNDS);
+    Cbd_Record(oPC, fDpr, nDmgTot, CBD_ROUNDS,
+               GetLocalInt(oDummy, CBD_VAR_TIER));
     CBD_SayColor(oPC, &quot;  Recorded to the Hall of Champions.&quot;, CBD_COLOR_FINAL);
 }
 

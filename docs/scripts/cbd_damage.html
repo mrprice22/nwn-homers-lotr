@@ -110,6 +110,70 @@
 #include &quot;nwnx_damage&quot;
 #include &quot;cbd_inc&quot;
 
+// ---- boss tier (CBD_TIER 1, cbd_dummy_boss) --------------------------------
+// The boss-tier dummy answers &quot;what does this build do against a boss&quot;, so its
+// defences are applied HERE, to the packet, rather than as EffectDamageImmunity
+// / EffectDamageReduction on the creature. Two reasons:
+//   * the number counted below, the number the engine applies and the number
+//     the combat log prints are then the same number - an engine-side immunity
+//     would leave the measurement depending on whether NWNX hands us the packet
+//     before or after mitigation, which cbd_spawn warns against for exactly
+//     this reason;
+//   * the standard dummy is untouched: nothing below runs unless CBD_TIER is 1.
+// Tunable (roadmap more-combat-dummys-request): every damage type is cut by
+// CBD_BOSS_IMMUNE_PCT, then CBD_BOSS_SOAK is taken off the physical part of the
+// hit, the way damage reduction would. Its AC 85 is NaturalAC on the blueprint.
+const int CBD_BOSS_IMMUNE_PCT = 25;
+const int CBD_BOSS_SOAK       = 15;
+
+// Unused types arrive as -1 (see CBD_Amt) and must be handed back as -1.
+int CBD_BossCut(int nValue)
+{
+    if (nValue &lt;= 0) return nValue;
+    return nValue - (nValue * CBD_BOSS_IMMUNE_PCT) / 100;
+}
+
+int CBD_BossSoak(int nValue, int nBudget)
+{
+    if (nValue &lt;= 0 || nBudget &lt;= 0) return nValue;
+    return (nValue &gt; nBudget) ? nValue - nBudget : 0;
+}
+
+struct NWNX_Damage_DamageEventData CBD_BossMitigate(
+    struct NWNX_Damage_DamageEventData data)
+{
+    data.iBludgeoning = CBD_BossCut(data.iBludgeoning);
+    data.iPierce      = CBD_BossCut(data.iPierce);
+    data.iSlash       = CBD_BossCut(data.iSlash);
+    data.iMagical     = CBD_BossCut(data.iMagical);
+    data.iAcid        = CBD_BossCut(data.iAcid);
+    data.iCold        = CBD_BossCut(data.iCold);
+    data.iDivine      = CBD_BossCut(data.iDivine);
+    data.iElectrical  = CBD_BossCut(data.iElectrical);
+    data.iFire        = CBD_BossCut(data.iFire);
+    data.iNegative    = CBD_BossCut(data.iNegative);
+    data.iPositive    = CBD_BossCut(data.iPositive);
+    data.iSonic       = CBD_BossCut(data.iSonic);
+    data.iBase        = CBD_BossCut(data.iBase);
+
+    // Physical soak, spent across the physical fields in turn (the
+    // LegFeatDmg_Bulwark shape in legfeat_dmg.nss).
+    int nBudget = CBD_BOSS_SOAK;
+    int nBefore;
+    nBefore = CBD_Amt(data.iBase);
+    data.iBase = CBD_BossSoak(data.iBase, nBudget);
+    nBudget -= nBefore - CBD_Amt(data.iBase);
+    nBefore = CBD_Amt(data.iBludgeoning);
+    data.iBludgeoning = CBD_BossSoak(data.iBludgeoning, nBudget);
+    nBudget -= nBefore - CBD_Amt(data.iBludgeoning);
+    nBefore = CBD_Amt(data.iPierce);
+    data.iPierce = CBD_BossSoak(data.iPierce, nBudget);
+    nBudget -= nBefore - CBD_Amt(data.iPierce);
+    nBefore = CBD_Amt(data.iSlash);
+    data.iSlash = CBD_BossSoak(data.iSlash, nBudget);
+    return data;
+}
+
 void main()
 {
     struct NWNX_Damage_DamageEventData data = NWNX_Damage_GetDamageEventData();
@@ -125,6 +189,14 @@ void main()
     // to outrun the DelayCommand(0.0) heal-back below. Nothing about the combat
     // log changes - the damage still lands and still prints.
     CBD_Restore(oDummy);
+
+    // Boss tier: mitigate first, so the packet the engine applies and the
+    // packet counted below are the same.
+    if (GetLocalInt(oDummy, CBD_VAR_TIER) == 1)
+    {
+        data = CBD_BossMitigate(data);
+        NWNX_Damage_SetDamageEventData(data);
+    }
 
     // EVERY field goes through CBD_Amt: NWNX reports an unused damage type as
     // -1, not 0. Summing them raw subtracts one point per unused type, which is

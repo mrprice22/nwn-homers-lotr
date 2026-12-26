@@ -91,6 +91,10 @@ void main()
     Cbd_InitDb();
     DeleteLocalInt(oPC, &quot;cbd_mode&quot;);
     SetLocalInt(oPC, &quot;cbd_off&quot;, 0);
+    // Which board this sign shows: CBD_TIER on the placed sign (1 = the
+    // boss-tier dummy&#x27;s board, unset = the standard one). Carried on the PC so
+    // the paging scripts, which only see the speaker, browse the same tier.
+    SetLocalInt(oPC, &quot;cbd_tier&quot;, GetLocalInt(OBJECT_SELF, &quot;CBD_TIER&quot;));
     ActionStartConversation(oPC, &quot;&quot;, TRUE, FALSE);
 }
 </code></pre>
