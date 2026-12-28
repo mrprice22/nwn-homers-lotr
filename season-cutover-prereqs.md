@@ -438,7 +438,7 @@ It rewrites every season-scoped reference in the module and hosting config:
 | `unpacked/servershout4.nss` | Login floaty text: `View the Wiki at homerslotr.com` |
 | `index.html` (repo root) | **The wiki landing page** — hand-maintained, *not* generated from `unpacked/`; `nwn-wiki` only injects the header/footer around it. Carries the `Direct connect <host>:<port>` string **twice** plus a wiki link |
 | `unpacked/thewelloferu.git.json` | `ru_sign` Description → `…/manual/Roadmap#shipped`; plus the two season placeables (item 9) |
-| `src/index.js` | Worker redirect target for `*.workers.dev` |
+| `src/index.js` | Worker's canonical host (the Worker runs only for `/api/*`) |
 | `wrangler.jsonc` | Worker `name` — **mandatory, not cosmetic**: two repos deploying the same worker name collide |
 | `bin/roadmap-editor.py` | "Public wiki / Public roadmap" links, and its `nwnxee-homer` container-name fallback |
 | `bin/watch-server` | `NWN_CONTAINER_NAME` default |

@@ -13,19 +13,33 @@ This gate makes that unpackable: it runs `season-brand.py --check` and fails the
 repack until `--apply` has been run. Same idea as check_palette_coverage for
 blueprints.
 
+It also refuses `"run_worker_first": true` in wrangler.jsonc: that bills every
+static file as a Worker request, and used up the account's daily allowance on
+2026-12-25 and 2026-12-28, taking every wiki down with error 1027.
+
 Exit 0 = in sync, 1 = drifted (or the script errored).
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 BRAND = REPO / "bin" / "season-brand.py"
+WRANGLER = REPO / "wrangler.jsonc"
 
 
 def main() -> int:
     if not BRAND.exists():
         print(f"FAIL season-brand: {BRAND} is missing")
+        return 1
+
+    if WRANGLER.exists() and re.search(
+            r'^\s*"run_worker_first"\s*:\s*true\b',
+            WRANGLER.read_text(encoding="utf-8"), re.M):
+        print('FAIL season-brand: wrangler.jsonc has "run_worker_first": true, '
+              "which bills every static file as a Worker request")
+        print('       fix: "run_worker_first": ["/api/*", "!/wp-*", "!/*.php", "!/.*"]')
         return 1
 
     proc = subprocess.run(

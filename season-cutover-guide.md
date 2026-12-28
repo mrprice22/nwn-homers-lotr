@@ -87,7 +87,8 @@ RUNTIME      dev owns       ~/.local/share/Neverwinter Nights Dev
                             container  nwnxee-homer-s<N>
 WIKI         homerslotr.com            -> whichever season is LIVE
              season<N>.homerslotr.com  -> season N, permanently. While season N
-                                          IS live this 301s to the apex rather
+                                          IS live a dashboard Redirect Rule
+                                          301s this to the apex (§6) rather
                                           than serving a duplicate site; when it
                                           is archived it serves its frozen wiki.
              dev.homerslotr.com        -> the dev realm
@@ -600,7 +601,7 @@ dev. **Season N+1 is stood up in a new directory** — the plain reading, unlike
    own worker (the newest `wrangler deployments list --name <worker>` entry is
    your push); `curl -I https://homerslotr.com`,
    `https://season<N+1>.homerslotr.com` and `https://dev.homerslotr.com` all 200;
-   each worker's `*.workers.dev` URL 301s to its own host (`src/index.js`).
+   each wiki worker's `*.workers.dev` URL is off (`"workers_dev": false`, §6).
 
    Cloudflare auto-deploys **on git push** — "publish" is just commit `docs/` +
    push; no `wrangler deploy` anywhere.
@@ -792,8 +793,18 @@ git log promote/s<N>/<date>..HEAD --oneline    # the tag the last promotion left
 
 ## 6. Wiki hosting — one worker per season
 
-`wrangler.jsonc` defines a worker serving `./docs` as static assets; `src/index.js`
-301-redirects `*.workers.dev` to the season's own host.
+`wrangler.jsonc` defines a worker serving `./docs` as static assets. **The Worker
+script runs only for `/api/*`** (`run_worker_first`) and for paths that match no
+file. Static files are served without it, free and unlimited.
+
+**Never set `"run_worker_first": true`.** It bills every page, script and image as a
+Worker request. The free allowance is 100,000 a day for the whole account, shared by
+every wiki and the radio proxy, and it resets at 00:00 UTC. It ran out on 2026-12-25
+and 2026-12-28, and every wiki answered 429 (error 1027) until the reset.
+`tests/check_season_brand.py` fails the repack on it. Wikis with no `/api/online`
+(season 1, 2009, lotr) are assets-only: no `main`, so no Worker at all.
+
+`workers_dev` and `preview_urls` are `false`: the custom domain is the only address.
 
 **The deploy path is Workers Builds via the Cloudflare GitHub App**, and its
 connection is to a **GitHub repository**, not to a directory on this machine.
@@ -815,7 +826,7 @@ or create a new one.
 | Host | Worker | Built from | Note |
 |---|---|---|---|
 | `homerslotr.com` (apex) | `nwn-homers-lotr-s3` | `mrprice22/nwn_homers_lotr_s3` | the import form's default name; `_s3` files say `homers-lotr-wiki-s3` |
-| `season3.homerslotr.com` | `nwn-homers-lotr-s3` | ″ | 301s to the apex while S3 is live |
+| `season3.homerslotr.com` | `nwn-homers-lotr-s3` | ″ | 301s to the apex while S3 is live, by dashboard Redirect Rule |
 | `season2.homerslotr.com` | `homers-lotr-wiki-s2` | `mrprice22/nwn_homers_lotr_s2` | matches its files |
 | `dev.homerslotr.com` | `nwn-homers-lotr-wiki-dev` | `mrprice22/nwn-homers-lotr` | legacy name; matches dev's `wrangler.jsonc` |
 | — | `homers-lotr-wiki-s3` | nothing | **stub.** Created on 2026-11-29 by `wrangler secret put` against a name that did not exist yet. No assets, no KV binding, no builds, just a secret |
@@ -870,9 +881,13 @@ serving Season 3 for good.
 never touched by a cutover, because dev never changes role.
 
 **While a season is live, its own `season<N>.` subdomain 301s to the apex** rather
-than serving a second copy of the same site — `src/index.js` carries the redirect
-and `season-brand.py` writes it from the role. Archiving the season empties the
-list and the subdomain serves its frozen wiki again. So a link to
+than serving a second copy of the same site. **This is a Redirect Rule in the
+Cloudflare dashboard, moved by hand at each cutover** (zone `homerslotr.com` → Rules →
+Redirect Rules): hostname equals `season<N>.homerslotr.com` → dynamic
+`concat("https://homerslotr.com", http.request.uri.path)`, 301, preserve query string.
+`src/index.js` still carries the redirect that `season-brand.py` writes, but static
+files never reach it. Delete the rule when the season is archived and the subdomain
+serves its frozen wiki again. So a link to
 `season2.homerslotr.com` written during early access keeps working forever: it
 follows the season to the apex and back off it again.
 
@@ -1052,8 +1067,8 @@ failed.
    python3 bin/season-brand.py   --apply    # names, URLs, worker, apex redirect
    python3 bin/season-profile.py --apply    # cheats + dev NPCs OFF, notice OFF
    ```
-   `season-brand.py` rewrites `src/index.js` so `season<N+1>.homerslotr.com`
-   now 301s to the apex (server names carry no role suffix, so they do not
+   `season-brand.py` rewrites `src/index.js` with the apex as canonical host. The
+   `season<N+1>.` → apex 301 is a dashboard rule, moved in step 7 (server names carry no role suffix, so they do not
    change — §4).
    `season-profile.py` turns off the Donations Chest cheat stock, removes the
    Ping Pong builder NPC and drops the early-access wipe notice — **because the
@@ -1096,6 +1111,8 @@ failed.
    domain from `homers-lotr-wiki-s<N>`, add it to `homers-lotr-wiki-s<N+1>`, then
    **purge the cache** for the zone. Season N keeps its subdomain and its publish
    job. **No build connection changes at Phase 2** — those were wired at Phase 1.
+   **Move the Redirect Rule too** (§6): delete the one for `season<N>.` and create it
+   for `season<N+1>.`. Left in place, the old rule hides season N's archive.
 
    The apex serves whatever `homers-lotr-wiki-s<N+1>` last built, so step 5's
    full wiki regen + push **must already have landed** — otherwise the moment the
@@ -1401,7 +1418,7 @@ Copy this into the announcement/tracking issue for each cutover.
 - [ ] Apex custom domain **removed** from the old worker, **added** to the new one, zone cache purged
 - [ ] §6 deploy verify on the apex: its `index.html` matches the new season repo's `docs/index.html`, and `STATUS_TOKEN` plus the `STATUS` KV binding are on **that same worker** (§7.7)
 - [ ] Who's Online secret set from the final `server.env.local` (never pasted) on the apex's worker. Only "Success! Uploaded secret" counts. Within 10 minutes the push journal shows `pushed to …` or `unchanged; skipping` and no 401. Re-do this after any later rewrite of `server.env.local` (§7.8)
-- [ ] `season<N+1>.homerslotr.com` now 301s to the apex; `season<N>.` serves the archive
+- [ ] Redirect Rule moved (§6): `season<N+1>.homerslotr.com` now 301s to the apex; `season<N>.` serves the archive
 - [ ] Archived roadmap pruned to `awarded`-only; `gen-roadmap.py`; published to its `roadmapdb`
 - [ ] Player password removed; all servers verified in the server browser
 - [ ] Merit balance verified on both

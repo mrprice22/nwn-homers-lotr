@@ -1,11 +1,18 @@
 {
   "name": "nwn-homers-lotr-wiki-dev",
   "compatibility_date": "2026-05-26",
+  // No *.workers.dev or preview copies: the custom domain is the only address.
+  "workers_dev": false,
+  "preview_urls": false,
   "main": "src/index.js",
   "assets": {
     "directory": "./docs",
     "binding": "ASSETS",
-    "run_worker_first": true,
+    // Only the API runs the Worker. NEVER `true`: that bills every static file
+    // as a Worker request and took every wiki down (error 1027) on 2026-12-25
+    // and 2026-12-28. The "!" paths are bot probes: a path with no file would
+    // otherwise fall through to the Worker.
+    "run_worker_first": ["/api/*", "!/wp-*", "!/*.php", "!/.*"],
     // A path the wiki does not have gets docs/404.html with status 404 (written
     // by nwn-wiki alongside the season switcher): "this page does not exist in
     // <season>", plus links to the same path on the other seasons' wikis.
