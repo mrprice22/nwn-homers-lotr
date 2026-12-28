@@ -794,8 +794,10 @@ git log promote/s<N>/<date>..HEAD --oneline    # the tag the last promotion left
 ## 6. Wiki hosting — one worker per season
 
 `wrangler.jsonc` defines a worker serving `./docs` as static assets. **The Worker
-script runs only for `/api/*`** (`run_worker_first`) and for paths that match no
-file. Static files are served without it, free and unlimited.
+script runs only for `/api/*`** (`run_worker_first`). Static files are served without
+it, free and unlimited. So are missing pages, as long as `not_found_handling` is
+`"404-page"` **and** `docs/404.html` exists; without that file each one is a Worker
+request.
 
 **Never set `"run_worker_first": true`.** It bills every page, script and image as a
 Worker request. The free allowance is 100,000 a day for the whole account, shared by
